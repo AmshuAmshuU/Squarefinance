@@ -145,6 +145,13 @@ export default function CustomerPage() {
       .catch((e) => setState(e?.code === "INVALID" ? "invalid" : "error"));
   };
 
+  // Lets the phone install this page as a home-screen app (its own small worker, scope /c/)
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/c/sw.js", { scope: "/c/" }).catch(() => {});
+    }
+  }, []);
+
   // Tell the office the app was opened (and where the phone is, if it allows it).
   // Not for closed loans. Opens within 2 minutes count as one.
   const lastReport = useRef(0);
