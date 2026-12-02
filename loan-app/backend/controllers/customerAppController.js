@@ -27,7 +27,7 @@ module.exports = { getCustomerAppLink };
 
 // ---------------------------------------------------------------------------
 // PUBLIC (no login): what a customer sees on their own page. Everything here is
-// a hand-picked whitelist - loan number, vehicle number (vehicle loans only),
+// a hand-picked whitelist - customer name, loan number, vehicle number (vehicle loans only),
 // photo, and the EMI table WITHOUT any amounts. Nothing else may be added
 // without Karthik's say-so. Read-only: opening the page changes nothing.
 // ---------------------------------------------------------------------------
@@ -75,13 +75,14 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
 
   let loan = null, loanModel = null;
   for (const { Model, name } of MODELS) {
-    loan = await Model.findOne({ customerToken: token }).select("loanNumber vehicleNumber status customerPhoto").lean();
+    loan = await Model.findOne({ customerToken: token }).select("loanNumber customerName vehicleNumber status customerPhoto").lean();
     if (loan) { loanModel = name; break; }
   }
   if (!loan) return next(new ErrorHandler("This link is not valid", 404));
 
   const out = {
     officePhone: OFFICE_PHONE,
+    customerName: loan.customerName || null,
     loanNumber: loan.loanNumber,
     vehicleNumber: loanModel === "Loan" ? loan.vehicleNumber || null : null,
     photoUrl: listPhotoUrl(loan.customerPhoto),

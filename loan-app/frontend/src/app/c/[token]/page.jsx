@@ -5,7 +5,7 @@ import Logo from "../../../components/Logo";
 import { getCustomerPage } from "../../../services/customerApp.service";
 
 // The customer's own page, opened from the permanent link (no login, no staff
-// screens). Shows ONLY: loan number, vehicle number (vehicle loans), photo and
+// screens). Shows ONLY: customer name, loan number, vehicle number (vehicle loans), photo and
 // the EMI table with no amounts anywhere. Nothing on it can be edited.
 // Always light colours, English for now (Kannada text comes later).
 const OFFICE_PHONE = "9900900007";
@@ -122,7 +122,8 @@ export default function CustomerPage() {
           <>
             <div className="flex items-center gap-3 mb-4">
               <PhotoTile url={data.photoUrl} />
-              <div>
+              <div className="min-w-0">
+                {data.customerName && <p className="text-[19px] leading-snug font-black uppercase break-words mb-1">{data.customerName}</p>}
                 <p className="text-xs text-slate-500 font-semibold">Loan number</p>
                 <p className="text-[26px] leading-tight font-black">{data.loanNumber}</p>
                 {data.vehicleNumber && <p className="text-[15px] font-bold mt-0.5">{data.vehicleNumber}</p>}
