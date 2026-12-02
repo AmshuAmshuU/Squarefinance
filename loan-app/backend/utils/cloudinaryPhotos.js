@@ -16,7 +16,8 @@ cloudinary.config({
 });
 
 const PREFIX = (process.env.CLOUDINARY_FOLDER_PREFIX || "staging").replace(/^\/+|\/+$/g, "");
-const MAX_PHOTO_BYTES = 300 * 1024; // the browser sends ~100 KB; this is only a safety ceiling
+const MAX_PHOTO_BYTES = 300 * 1024;
+const MAX_DOC_BYTES = 1200 * 1024; // vehicle papers: the browser sends ~300-600 KB; this is only a safety ceiling // the browser sends ~100 KB; this is only a safety ceiling
 
 const isConfigured = () =>
   !!(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);
@@ -29,6 +30,10 @@ const finalPublicId = (loanModel, loanId) => `${PREFIX}/customers/${loanModel}/$
 const tempPublicId = (token) => `${PREFIX}/tmp/${token}`;
 // A staff member's proposed replacement, waiting for Super Admin approval.
 const pendingPublicId = (loanModel, loanId, token) => `${PREFIX}/pending/${loanModel}/${loanId}_${token}`;
+
+// Vehicle papers (RC front/back, Permit, FC, Insurance): one picture per slot of a vehicle loan.
+const docPublicId = (loanId, key) => `${PREFIX}/documents/${loanId}/${key}`;
+const pendingDocPublicId = (loanId, key, token) => `${PREFIX}/pending-docs/${loanId}/${key}_${token}`;
 
 const TOKEN_RE = /^[a-f0-9]{16}$/;
 const isValidToken = (t) => typeof t === "string" && TOKEN_RE.test(t);
@@ -86,6 +91,12 @@ const thumbUrl = (publicId, version) =>
   ]);
 const fullUrl = (publicId, version) => signedUrl(publicId, version, [{ fetch_format: "auto", quality: "auto" }]);
 
+// Vehicle papers: a small preview for the tile and a large readable version for the pop-up.
+const docThumbUrl = (publicId, version) =>
+  signedUrl(publicId, version, [{ width: 420, height: 300, crop: "fill", gravity: "center" }, { fetch_format: "auto", quality: "auto" }]);
+const docFullUrl = (publicId, version) =>
+  signedUrl(publicId, version, [{ width: 2000, crop: "limit" }, { fetch_format: "auto", quality: "auto" }]);
+
 // Small passport-shaped picture for the loans lists (47 x 60 px shown, 2x for sharp screens).
 const listThumbUrl = (publicId, version) =>
   signedUrl(publicId, version, [
@@ -109,6 +120,11 @@ module.exports = {
   withListPhoto,
   PREFIX,
   MAX_PHOTO_BYTES,
+  MAX_DOC_BYTES,
+  docPublicId,
+  pendingDocPublicId,
+  docThumbUrl,
+  docFullUrl,
   isConfigured,
   newToken,
   isValidToken,

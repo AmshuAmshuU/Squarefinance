@@ -78,7 +78,8 @@ const Header = () => {
   );
 };
 
-const DOCUMENTS = ["RC", "Insurance", "Permit", "FC"];
+// Same five papers as the staff app's "Vehicle documents" card (vehicle loans only)
+const DOCUMENTS = ["RC Front", "RC Back", "Permit", "FC", "Insurance"];
 
 // Dropdown on the right of the name. The documents themselves are not available to
 // customers yet - this only lists them; picking one says so.
@@ -219,7 +220,7 @@ export default function CustomerPage() {
                 {data.vehicleNumber && <p className="text-[15px] font-bold mt-0.5">{data.vehicleNumber}</p>}
                 {data.tenureMonths ? <p className="text-[13px] font-semibold text-slate-600 mt-0.5">Tenure: {data.tenureMonths} months</p> : null}
               </div>
-              <DocumentsMenu />
+              {data.loanType === "Loan" && <DocumentsMenu />}
             </div>
 
             {data.closed ? (

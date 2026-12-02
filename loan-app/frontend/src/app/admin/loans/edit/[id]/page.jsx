@@ -10,6 +10,7 @@ import LoanROICard from "../../../../../components/LoanROICard";
 import SeizingNoticeRecord from "../../../../../components/SeizingNoticeRecord";
 import CustomerLocationPanel from "../../../../../components/CustomerLocationPanel";
 import CustomerAppLink from "@/components/CustomerAppLink";
+import LoanDocuments from "@/components/LoanDocuments";
 import { getLoanROI } from "../../../../../services/loan.service";
 import { useToast } from "../../../../../context/ToastContext";
 import {
@@ -421,6 +422,7 @@ const EditLoanPage = () => {
                   <SeizingNoticeRecord notices={loan?.seizingNotices} />
 
                   <LoanROICard fetchFn={getLoanROI} loanId={id} />
+                  <LoanDocuments loanId={id} />
                   <CustomerAppLink loanModel="Loan" loanId={id} />
                 </>
               )}

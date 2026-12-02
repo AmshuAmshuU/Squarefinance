@@ -55,6 +55,16 @@ const getPendingApprovals = asyncHandler(async (req, res, next) => {
   // Photo requests show the proposed (and current) picture on the approval card.
   const withPreviews = await Promise.all(
     approvals.map(async (a) => {
+      if (a.requestType === "DOCUMENT_CHANGE") {
+        const o = a.toObject();
+        const d = o.requestedData || {};
+        if (d.pendingPublicId) d.newPhotoUrl = photoStore.docFullUrl(d.pendingPublicId, d.pendingVersion);
+        const loanDoc = await PHOTO_MODELS.Loan.findById(a.targetId).select("vehicleDocuments").lean();
+        const cur = loanDoc?.vehicleDocuments?.[d.docKey];
+        if (cur?.publicId) d.currentPhotoUrl = photoStore.docFullUrl(cur.publicId, cur.version);
+        o.requestedData = d;
+        return o;
+      }
       if (a.requestType !== "PHOTO_CHANGE") return a;
       const o = a.toObject();
       const d = o.requestedData || {};
@@ -797,6 +807,27 @@ const processApproval = asyncHandler(async (req, res, next) => {
           uploadedAt: new Date(),
         });
       }
+    } else if (requestType === "DOCUMENT_CHANGE") {
+      const { saveNote: saveDocNote } = require("./documentController");
+      const key = requestedData.docKey;
+      const loanDoc = await PHOTO_MODELS.Loan.findById(targetId).select("vehicleDocuments").lean();
+      if (!loanDoc) {
+        await photoStore.destroyAsset(requestedData.pendingPublicId);
+        return next(new ErrorHandler("This loan no longer exists, so the document change can't be applied", 404));
+      }
+      if (requestedData.action === "delete") {
+        await photoStore.destroyAsset(loanDoc.vehicleDocuments?.[key]?.publicId);
+        await saveDocNote(targetId, key, null);
+      } else {
+        const moved = await photoStore.renameAsset(requestedData.pendingPublicId, photoStore.docPublicId(targetId, key));
+        await saveDocNote(targetId, key, {
+          publicId: moved.public_id,
+          version: moved.version,
+          bytes: moved.bytes,
+          uploadedBy: approval.requestedBy,
+          uploadedAt: new Date(),
+        });
+      }
     } else if (requestType === "FOR_SEIZING") {
       // The customer notice was already sent (and saved on the loan) when the
       // request was made - approving just flags the vehicle For Seizing.
@@ -885,6 +916,10 @@ const processApproval = asyncHandler(async (req, res, next) => {
       if (approval.requestedData?.action === "set") {
         await photoStore.destroyAsset(approval.requestedData.pendingPublicId);
       }
+    } else if (requestType === "DOCUMENT_CHANGE") {
+      if (approval.requestedData?.action === "set") {
+        await photoStore.destroyAsset(approval.requestedData.pendingPublicId);
+      }
     } else if (targetModel === "EMI") {
       // Revert EMI - determine previous status from amountPaid
       const emi = await EMI.findById(targetId);
@@ -961,6 +996,22 @@ const processApproval = asyncHandler(async (req, res, next) => {
     });
     const { notifyApprovalCountChange: notifyPhotoCount } = require("./notificationController");
     await notifyPhotoCount();
+    return sendResponse(res, 200, "success", `Request ${status} successfully`, null, approval);
+  }
+
+  if (approval.requestType === "DOCUMENT_CHANGE") {
+    const d = approval.requestedData || {};
+    const what = d.action === "delete" ? `delete ${d.docLabel} of` : `change ${d.docLabel} of`;
+    await sendNotification({
+      recipientId: approval.requestedBy,
+      senderId: req.user._id,
+      type: status === "Approved" ? "PAYMENT_APPROVED" : "PAYMENT_REJECTED",
+      title: `Vehicle Document ${status}`,
+      message: `Your request to ${what} loan ${approval.loanNumber} (${approval.customerName}) was ${status.toLowerCase()} by ${req.user.name}.`,
+      data: { loanNumber: approval.loanNumber, customerName: approval.customerName, employeeName: req.user.name, approvalId: approval._id },
+    });
+    const { notifyApprovalCountChange: notifyDocCount } = require("./notificationController");
+    await notifyDocCount();
     return sendResponse(res, 200, "success", `Request ${status} successfully`, null, approval);
   }
 

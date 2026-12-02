@@ -328,6 +328,16 @@ const loanSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    // Vehicle papers as pictures (RC front/back, Permit, FC, Insurance). Pictures live in
+    // Cloudinary (private); only a tiny note per picture is kept here. See
+    // controllers/documentController.js.
+    vehicleDocuments: {
+      rcFront: { type: Object },
+      rcBack: { type: Object },
+      permit: { type: Object },
+      fc: { type: Object },
+      insurance: { type: Object },
+    },
     // The last 30 times the customer opened their app page (newest last): when,
     // and where the phone was if it allowed location. See customerAppController.js.
     customerAppOpens: {

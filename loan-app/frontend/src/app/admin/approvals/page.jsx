@@ -186,6 +186,7 @@ const ApprovalsPage = () => {
                                                       EXPENSE_DELETE: "Expense Delete Request",
                                                       RATE_APPROVAL: "Interest Rate Approval (new loan)",
                                                       PHOTO_CHANGE: "Customer Photo Request",
+                                                      DOCUMENT_CHANGE: "Vehicle Document Request",
                                                       FOR_SEIZING: "For Seizing Request",
                                                     }[app.requestType] || "Loan Edit Request";
                                                     // The customer seizing notice (WhatsApp + SMS) the employee sent
@@ -194,7 +195,7 @@ const ApprovalsPage = () => {
                                                     const displayChanges = app.requestType === "FOR_SEIZING"
                                                       ? [{ label: "Vehicle Status", oldValue: "Active", newValue: "For Seizing" }]
                                                       : (app.requestedData?.changes || []);
-                                                    if (app.requestType === "LOAN_EDIT" || isExpenseRequest || app.requestType === "RATE_APPROVAL" || app.requestType === "PHOTO_CHANGE" || app.requestType === "FOR_SEIZING") {
+                                                    if (app.requestType === "LOAN_EDIT" || isExpenseRequest || app.requestType === "RATE_APPROVAL" || app.requestType === "PHOTO_CHANGE" || app.requestType === "DOCUMENT_CHANGE" || app.requestType === "FOR_SEIZING") {
                                                       return (
                                                         <tr key={app._id} className="border-b border-slate-50">
                                                           <td colSpan={8} className="px-3 py-3">
@@ -237,23 +238,23 @@ const ApprovalsPage = () => {
                                                                   <SeizingNoticeLine notice={seizingNotice} color={isDarkMode ? "#a7f3d0" : "#047857"} />
                                                                 </div>
                                                               )}
-                                                              {app.requestType === "PHOTO_CHANGE" && (
+                                                              {(app.requestType === "PHOTO_CHANGE" || app.requestType === "DOCUMENT_CHANGE") && (
                                                                 <div className="flex flex-wrap items-start gap-4 mt-3">
                                                                   {app.requestedData?.currentPhotoUrl && (
                                                                     <div>
-                                                                      <p className="text-[9px] font-black text-rose-400 uppercase tracking-widest mb-1">Current photo</p>
+                                                                      <p className="text-[9px] font-black text-rose-400 uppercase tracking-widest mb-1">{app.requestType === "DOCUMENT_CHANGE" ? "Current picture" : "Current photo"}</p>
                                                                       {/* eslint-disable-next-line @next/next/no-img-element */}
                                                                       <img src={app.requestedData.currentPhotoUrl} alt="Current" className="w-28 rounded-xl border border-slate-200" />
                                                                     </div>
                                                                   )}
                                                                   {app.requestedData?.newPhotoUrl ? (
                                                                     <div>
-                                                                      <p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-1">Proposed photo</p>
+                                                                      <p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-1">{app.requestType === "DOCUMENT_CHANGE" ? "Proposed picture" : "Proposed photo"}</p>
                                                                       {/* eslint-disable-next-line @next/next/no-img-element */}
                                                                       <img src={app.requestedData.newPhotoUrl} alt="Proposed" className="w-28 rounded-xl border border-emerald-200" />
                                                                     </div>
                                                                   ) : (
-                                                                    <p className="text-xs font-bold text-rose-500">The photo will be deleted.</p>
+                                                                    <p className="text-xs font-bold text-rose-500">{app.requestType === "DOCUMENT_CHANGE" ? `${app.requestedData?.docLabel || "The document"} will be deleted.` : "The photo will be deleted."}</p>
                                                                   )}
                                                                 </div>
                                                               )}
