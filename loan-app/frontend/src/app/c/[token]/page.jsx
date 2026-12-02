@@ -87,13 +87,21 @@ const Header = () => {
 };
 
 // Same five papers as the staff app's "Vehicle documents" card (vehicle loans only)
-const DOCUMENTS = ["RC Front", "RC Back", "Permit", "FC", "Insurance"];
-
-// Dropdown on the right of the name. The documents themselves are not available to
-// customers yet - this only lists them; picking one says so.
-const DocumentsMenu = () => {
+// The five vehicle papers (vehicle loans only), same list as the staff app's "Vehicle documents" card.
+// Uploaded + approved ones open full screen to look at; the rest are greyed out as "Not available".
+const DocumentsMenu = ({ documents }) => {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [viewing, setViewing] = useState(null);
+  const [zoom, setZoom] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const pick = (d) => {
+    setOpen(false);
+    if (d.url) { setViewing(d); setZoom(false); setLoaded(false); setNote(""); }
+    else setNote(`${d.label} is not available yet.`);
+  };
+
   return (
     <div className="relative shrink-0 self-start">
       <button
@@ -105,20 +113,43 @@ const DocumentsMenu = () => {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-20 w-44 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
-          {DOCUMENTS.map((d) => (
+        <div className="absolute right-0 top-full mt-1 z-20 w-52 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+          {documents.map((d) => (
             <button
-              key={d}
+              key={d.key}
               type="button"
-              onClick={() => { setNote(`${d} will be available here soon.`); setOpen(false); }}
-              className="block w-full text-left px-4 py-3 text-[14px] font-semibold text-slate-800 border-b border-slate-100 last:border-b-0"
+              onClick={() => pick(d)}
+              className="flex w-full items-center justify-between gap-2 text-left px-4 py-3 text-[14px] font-semibold border-b border-slate-100 last:border-b-0"
             >
-              {d}
+              <span className={d.url ? "text-slate-800" : "text-slate-400"}>{d.label}</span>
+              <span className={`text-[11px] font-semibold ${d.url ? "text-emerald-600" : "text-slate-400"}`}>{d.url ? "View" : "Not available"}</span>
             </button>
           ))}
         </div>
       )}
-      {note && <p className="absolute right-0 top-full mt-1 w-44 text-[12px] text-slate-500 text-right">{note}</p>}
+      {note && <p className="absolute right-0 top-full mt-1 w-48 text-[12px] text-slate-500 text-right">{note}</p>}
+
+      {viewing && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-black" onClick={() => setViewing(null)}>
+          <div className="flex items-center justify-between px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
+            <span className="text-[16px] font-bold">{viewing.label}</span>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setZoom((z) => !z)} className="rounded-lg bg-white/15 px-3 py-2 text-[13px] font-bold">{zoom ? "Fit" : "Zoom"}</button>
+              <button type="button" onClick={() => setViewing(null)} className="rounded-lg bg-white px-3 py-2 text-[13px] font-bold text-slate-900">Close</button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-auto px-2 pb-4" onClick={(e) => e.stopPropagation()}>
+            {!loaded && <p className="text-center text-white/80 text-[14px] py-10">Loading…</p>}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={viewing.url}
+              alt={viewing.label}
+              onLoad={() => setLoaded(true)}
+              style={{ width: zoom ? "240%" : "100%", maxWidth: "none", display: loaded ? "block" : "none", margin: "0 auto", background: "#fff" }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -228,7 +259,7 @@ export default function CustomerPage() {
                 {data.vehicleNumber && <p className="text-[15px] font-bold mt-0.5">{data.vehicleNumber}</p>}
                 {data.tenureMonths ? <p className="text-[13px] font-semibold text-slate-600 mt-0.5">Tenure: {data.tenureMonths} months</p> : null}
               </div>
-              {data.loanType === "Loan" && <DocumentsMenu />}
+              {data.loanType === "Loan" && data.documents && <DocumentsMenu documents={data.documents} />}
             </div>
 
             {data.closed ? (

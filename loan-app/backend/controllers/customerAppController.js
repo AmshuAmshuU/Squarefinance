@@ -37,7 +37,8 @@ module.exports = { getCustomerAppLink };
 // ---------------------------------------------------------------------------
 const EMI = require("../models/EMI");
 const InterestEMI = require("../models/InterestEMI");
-const { listPhotoUrl } = require("../utils/cloudinaryPhotos");
+const { listPhotoUrl, docFullUrl, isConfigured } = require("../utils/cloudinaryPhotos");
+const { DOCS } = require("./documentController");
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{16}$/;
 const OFFICE_PHONE = "9900900007";
@@ -91,7 +92,7 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
 
   let loan = null, loanModel = null;
   for (const { Model, name } of MODELS) {
-    loan = await Model.findOne({ customerToken: token }).select("loanNumber customerName vehicleNumber tenureMonths status customerPhoto").lean();
+    loan = await Model.findOne({ customerToken: token }).select("loanNumber customerName vehicleNumber tenureMonths status customerPhoto vehicleDocuments").lean();
     if (loan) { loanModel = name; break; }
   }
   if (!loan) return next(new ErrorHandler("This link is not valid", 404));
@@ -105,6 +106,16 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
     photoUrl: listPhotoUrl(loan.customerPhoto),
     loanType: loanModel, // Loan / WeeklyLoan / DailyLoan / InterestLoan
     closed: loan.status === "Closed",
+    // The five vehicle papers (vehicle loans only): the picture's address when one has been uploaded AND approved
+    // (a change still waiting for approval is not here), otherwise null = "not available". Addresses are signed,
+    // so only ones we hand out work.
+    documents:
+      loanModel === "Loan"
+        ? DOCS.map(({ key, label }) => {
+            const note = loan.vehicleDocuments?.[key];
+            return { key, label, url: note?.publicId && isConfigured() ? docFullUrl(note.publicId, note.version) : null };
+          })
+        : null,
     emis: [],
     paidCount: 0,
     totalCount: 0,
