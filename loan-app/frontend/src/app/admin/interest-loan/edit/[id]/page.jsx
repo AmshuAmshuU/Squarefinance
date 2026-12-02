@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import InterestLoanForm from "@/components/InterestLoanForm";
 import LoanROICard from "@/components/LoanROICard";
 import CustomerLocationPanel from "@/components/CustomerLocationPanel";
+import CustomerAppLink from "@/components/CustomerAppLink";
 import interestLoanService from "@/services/interestLoanService";
 import { useToast } from "@/context/ToastContext";
 import { useUI } from "@/context/UIContext";
@@ -185,6 +186,7 @@ const EditInterestLoanPage = () => {
                   </div>
 
                   <LoanROICard fetchFn={interestLoanService.getLoanROI} loanId={id} />
+                  <CustomerAppLink loanModel="InterestLoan" loanId={id} />
                 </>
               )}
             </div>

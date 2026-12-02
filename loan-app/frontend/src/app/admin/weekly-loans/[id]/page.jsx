@@ -14,6 +14,7 @@ import { getFollowupHistory } from "../../../../services/loan.service";
 import FollowupHistory from "../../../../components/FollowupHistory";
 import LoanROICard from "../../../../components/LoanROICard";
 import CustomerLocationPanel from "../../../../components/CustomerLocationPanel";
+import CustomerAppLink from "@/components/CustomerAppLink";
 import ForeclosureDetailsCard from "../../../../components/ForeclosureDetailsCard";
 import { getWeeklyLoanROI } from "../../../../services/weeklyLoan.service";
 import { useToast } from "../../../../context/ToastContext";
@@ -163,6 +164,7 @@ const ViewWeeklyLoanPage = ({ params: paramsPromise }) => {
                   </div>
 
                   <LoanROICard fetchFn={getWeeklyLoanROI} loanId={params.id} />
+                  <CustomerAppLink loanModel="WeeklyLoan" loanId={params.id} />
                 </>
               )}
             </div>

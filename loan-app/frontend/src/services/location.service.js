@@ -42,3 +42,9 @@ export const sendLocationLinkToCustomer = async (loanModel, loanId) => {
   });
   return res.data;
 };
+
+// The permanent customer-app link of one loan (staff-facing, uses apiHandler).
+export const getCustomerAppLink = async (loanModel, loanId) => {
+  const res = await apiHandler(`/api/customer-app/link/${loanModel}/${loanId}`);
+  return res.data;
+};

@@ -14,6 +14,7 @@ const ErrorHandler = require("../utils/ErrorHandler");
 const asyncHandler = require("../utils/asyncHandler");
 const sendResponse = require("../utils/response");
 const { generateLocationToken } = require("../utils/customerLocation");
+const { generateCustomerToken } = require("../utils/customerApp");
 const { normalizeHouseLocation } = require("../utils/houseLocation");
 const { getTodayIST, normalizeToMidnight, normalizeToEndOfDay } = require("../utils/dateUtils");
 const { foreclosureModeFromBreakdown } = require("../utils/foreclosureMode");
@@ -87,6 +88,7 @@ exports.createDailyLoan = asyncHandler(async (req, res, next) => {
     loanNumber,
     customerName,
     locationToken: generateLocationToken(),
+    customerToken: generateCustomerToken(),
     houseLocation: normalizeHouseLocation(req.body.houseLocation) || undefined,
     mobileNumbers,
     disbursementAmount: amount,

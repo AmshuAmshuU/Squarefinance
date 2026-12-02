@@ -17,6 +17,7 @@ const {
 } = require("../utils/dateUtils");
 const { syncEmiPayments } = require("../utils/syncEmiPayments");
 const { generateLocationToken } = require("../utils/customerLocation");
+const { generateCustomerToken } = require("../utils/customerApp");
 const { normalizeHouseLocation } = require("../utils/houseLocation");
 
 // Helper to recalculate pending EMIs when principal changes
@@ -131,6 +132,7 @@ exports.createInterestLoan = asyncHandler(async (req, res, next) => {
     loanNumber,
     customerName,
     locationToken: generateLocationToken(),
+    customerToken: generateCustomerToken(),
     address,
     houseLocation: normalizeHouseLocation(req.body.houseLocation) || undefined,
     ownRent,

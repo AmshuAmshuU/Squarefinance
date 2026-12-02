@@ -8,6 +8,7 @@ import WeeklyLoanForm from "../../../../../components/WeeklyLoanForm";
 import EMITable from "../../../../../components/EMITable";
 import LoanROICard from "../../../../../components/LoanROICard";
 import CustomerLocationPanel from "../../../../../components/CustomerLocationPanel";
+import CustomerAppLink from "@/components/CustomerAppLink";
 import ForeclosureDetailsCard from "../../../../../components/ForeclosureDetailsCard";
 import { getWeeklyLoanROI } from "../../../../../services/weeklyLoan.service";
 import {
@@ -222,6 +223,7 @@ const EditWeeklyLoanPage = ({ params: paramsPromise }) => {
                   </div>
 
                   <LoanROICard fetchFn={getWeeklyLoanROI} loanId={params.id} />
+                  <CustomerAppLink loanModel="WeeklyLoan" loanId={params.id} />
                 </>
               )}
             </div>

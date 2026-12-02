@@ -164,6 +164,13 @@ const interestLoanSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    // Permanent link for the customer app (/c/<customerToken>), made when the
+    // loan is created and never changed. See utils/customerApp.js.
+    customerToken: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     lastLocationLat: {
       type: Number,
     },

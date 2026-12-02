@@ -9,6 +9,7 @@ import EMITable from "../../../../../components/EMITable";
 import LoanROICard from "../../../../../components/LoanROICard";
 import SeizingNoticeRecord from "../../../../../components/SeizingNoticeRecord";
 import CustomerLocationPanel from "../../../../../components/CustomerLocationPanel";
+import CustomerAppLink from "@/components/CustomerAppLink";
 import { getLoanROI } from "../../../../../services/loan.service";
 import { useToast } from "../../../../../context/ToastContext";
 import {
@@ -420,6 +421,7 @@ const EditLoanPage = () => {
                   <SeizingNoticeRecord notices={loan?.seizingNotices} />
 
                   <LoanROICard fetchFn={getLoanROI} loanId={id} />
+                  <CustomerAppLink loanModel="Loan" loanId={id} />
                 </>
               )}
             </div>

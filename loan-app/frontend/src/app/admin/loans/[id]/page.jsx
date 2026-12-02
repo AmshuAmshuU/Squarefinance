@@ -17,6 +17,7 @@ import FollowupHistory from "../../../../components/FollowupHistory";
 import LoanROICard from "../../../../components/LoanROICard";
 import SeizingNoticeRecord from "../../../../components/SeizingNoticeRecord";
 import CustomerLocationPanel from "../../../../components/CustomerLocationPanel";
+import CustomerAppLink from "@/components/CustomerAppLink";
 import { getLoanROI } from "../../../../services/loan.service";
 import { useUI } from "../../../../context/UIContext";
 import { useLoanPrevNext } from "../../../../components/LoanPrevNext";
@@ -352,6 +353,7 @@ const ViewLoanPage = () => {
                   <SeizingNoticeRecord notices={loan?.seizingNotices} />
 
                   <LoanROICard fetchFn={getLoanROI} loanId={id} />
+                  <CustomerAppLink loanModel="Loan" loanId={id} />
                 </>
               )}
             </div>

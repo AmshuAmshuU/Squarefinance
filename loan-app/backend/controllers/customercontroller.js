@@ -10,6 +10,7 @@ const sendResponse = require("../utils/response");
 const { notifyAdmins } = require("./notificationController");
 const { syncEmiPayments } = require("../utils/syncEmiPayments");
 const { generateLocationToken } = require("../utils/customerLocation");
+const { generateCustomerToken } = require("../utils/customerApp");
 
 const calculateEMI = (principal, roi, tenureMonths) => {
   const p = parseFloat(principal);
@@ -80,6 +81,7 @@ const createCustomerLoan = asyncHandler(async (req, res, next) => {
     loanNumber,
     customerName,
     locationToken: generateLocationToken(),
+    customerToken: generateCustomerToken(),
     mobileNumbers,
     alternateMobile,
     address,

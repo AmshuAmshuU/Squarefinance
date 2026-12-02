@@ -8,6 +8,7 @@ import DailyLoanForm from "../../../../../components/DailyLoanForm";
 import EMITable from "../../../../../components/EMITable";
 import LoanROICard from "../../../../../components/LoanROICard";
 import CustomerLocationPanel from "../../../../../components/CustomerLocationPanel";
+import CustomerAppLink from "@/components/CustomerAppLink";
 import ForeclosureDetailsCard from "../../../../../components/ForeclosureDetailsCard";
 import { getDailyLoanROI } from "../../../../../services/dailyLoan.service";
 import {
@@ -214,6 +215,7 @@ const EditDailyLoanPage = () => {
                   </div>
 
                   <LoanROICard fetchFn={getDailyLoanROI} loanId={id} />
+                  <CustomerAppLink loanModel="DailyLoan" loanId={id} />
                 </>
               )}
             </div>

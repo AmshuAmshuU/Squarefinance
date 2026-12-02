@@ -15,6 +15,7 @@ const sendResponse = require("../utils/response");
 const { formatLoanResponse } = require("../utils/loanFormatter");
 const { attachCallRecords } = require("../utils/callRecords");
 const { generateLocationToken } = require("../utils/customerLocation");
+const { generateCustomerToken } = require("../utils/customerApp");
 const { normalizeHouseLocation } = require("../utils/houseLocation");
 const { buildSeizingNotice, applyForSeizing } = require("../utils/seizingNotice");
 const { tenureOverExpr, VEHICLE_STATUSES, istTodayStart } = require("../utils/tenureOver");
@@ -142,6 +143,7 @@ const createLoan = asyncHandler(async (req, res, next) => {
 
   const loan = await Loan.create({
     locationToken: generateLocationToken(),
+    customerToken: generateCustomerToken(),
     // customerDetails
     customerName: customerDetails.customerName,
     address: customerDetails.address,
