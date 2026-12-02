@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import Logo from "../../../components/Logo";
 import { getCustomerPage, recordAppOpen } from "../../../services/customerApp.service";
 
 // The customer's own page, opened from the permanent link (no login, no staff
@@ -35,9 +34,18 @@ const Header = () => {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
-      <div className="flex items-center gap-2 min-w-0">
-        <Logo size="sm" />
+      <div className="flex items-center gap-1.5 min-w-0">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.jpg" alt="Square Finance" width={44} height={44} style={{ width: 44, height: 44, objectFit: "contain" }} />
         <div className="text-[13px] font-bold tracking-wide leading-tight text-slate-900">SQUARE<br />FINANCE</div>
+      </div>
+
+      {/* Karnataka flag with the auto in front of it - decoration only. Hidden on very narrow phones. */}
+      <div className="relative shrink-0 hidden min-[350px]:block pointer-events-none" style={{ width: 58, height: 40 }} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/karnataka-flag.jpg" alt="" style={{ position: "absolute", right: 0, top: 2, width: 44, height: 28, objectFit: "cover", mixBlendMode: "multiply", borderRadius: 2 }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/auto-v2.png" alt="" style={{ position: "absolute", left: 0, bottom: -3, width: 36, height: 30, objectFit: "contain", filter: "drop-shadow(1px 1px 1.5px rgba(0,0,0,0.28))" }} />
       </div>
 
       <button
