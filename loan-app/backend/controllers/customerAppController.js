@@ -45,6 +45,18 @@ const OFFICE_PHONE = "9900900007";
 const istDay = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // YYYY-MM-DD
 const dayNumber = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 
+// Start of the period an EMI pays for, the way the staff Pending Payments list counts days.
+// Monthly (Vehicle, Interest): one calendar month before the due date (day clamped to the month's length).
+const periodStart = (ymd, loanModel) => {
+  if (loanModel === "DailyLoan") return ymd;
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (loanModel === "WeeklyLoan") return new Date((dayNumber(ymd) - 7) * 86400000).toISOString().slice(0, 10);
+  const py = m === 1 ? y - 1 : y;
+  const pm = m === 1 ? 12 : m - 1;
+  const dim = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+  return `${py}-${String(pm).padStart(2, "0")}-${String(Math.min(d, dim)).padStart(2, "0")}`;
+};
+
 // One EMI row for the customer: state + dates + days overdue, never an amount.
 const toRow = (emi, todayYmd) => {
   const due = istDay(emi.dueDate);
@@ -111,8 +123,17 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
   let rows = emiDocs.map((e) => toRow(e, todayYmd));
   out.totalCount = rows.length;
   out.paidCount = rows.filter((r) => r.state === "paid").length;
-  const overdue = rows.filter((r) => r.daysPending > 0);
-  if (overdue.length) out.pending = { count: overdue.length, oldestNo: overdue[0].no, oldestDays: Math.max(...overdue.map((r) => r.daysPending)) };
+  // "N days pending" strip: EXACTLY the staff Pending Payments list's day count. There, the count for the
+  // earliest unpaid EMI that has fallen due starts one MONTH before its due date (Vehicle and Interest
+  // loans), 7 days before (Weekly) or on the due date (Daily) - the start of the period that EMI pays for.
+  const pendingNow = emiDocs
+    .filter((e) => ["Pending", "Partially Paid", "Overdue"].includes(e.status) && istDay(e.dueDate) <= todayYmd)
+    .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+  if (pendingNow.length) {
+    const startYmd = periodStart(istDay(pendingNow[0].dueDate), loanModel);
+    const dayCount = dayNumber(todayYmd) - dayNumber(startYmd);
+    if (dayCount >= 1) out.pending = { count: pendingNow.length, oldestNo: pendingNow[0].emiNumber, oldestDays: dayCount };
+  }
   if (loanModel === "DailyLoan" || loanModel === "InterestLoan") rows = shorten(rows);
   out.emis = rows;
   sendResponse(res, 200, "success", "Customer page", null, out);
