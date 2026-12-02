@@ -20,3 +20,18 @@ export const getCustomerPage = async (token) => {
   if (!res.ok || result.status !== "success") throw new Error(result.message || "Could not load");
   return result.data;
 };
+
+// "The app was just opened" - sent from the customer's phone, with its location
+// when it allowed it. Never throws into the page: a failure here must not
+// disturb what the customer sees.
+export const recordAppOpen = async (token, coords) => {
+  try {
+    await fetch(buildUrl(`/api/customer-app/page/${encodeURIComponent(token)}/open`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(coords || {}),
+    });
+  } catch {
+    /* ignore */
+  }
+};

@@ -22,6 +22,7 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
   const { isDarkMode } = useUI();
   const [link, setLink] = useState("");
   const [numbers, setNumbers] = useState([]);
+  const [lastOpen, setLastOpen] = useState(null);
   const [picked, setPicked] = useState(0);
   const [failed, setFailed] = useState(false);
 
@@ -33,6 +34,7 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
         if (cancelled) return;
         setLink(d?.link || "");
         setNumbers(d?.mobileNumbers || []);
+        setLastOpen(d?.lastOpen || null);
       })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
@@ -113,6 +115,22 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
           </select>
         )}
       </div>
+      {link && (
+        <div style={{ borderTop: `1px solid ${c.border}`, marginTop: 12, paddingTop: 10, fontSize: 12, lineHeight: 1.9, color: c.text }}>
+          <div>
+            <span style={{ color: c.label }}>Last opened: </span>
+            {lastOpen
+              ? new Date(lastOpen.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
+              : "not opened yet"}
+          </div>
+          {lastOpen && (
+            <div>
+              <span style={{ color: c.label }}>Location: </span>
+              <span style={{ color: lastOpen.hasLocation ? "#059669" : "#d97706" }}>{lastOpen.hasLocation ? "shared on that open" : "not shared on that open"}</span>
+            </div>
+          )}
+        </div>
+      )}
       {link && numbers.length === 0 && (
         <div style={{ fontSize: 11, color: c.label, marginTop: 8 }}>No mobile number on file for this loan.</div>
       )}

@@ -229,6 +229,20 @@ const dailyLoanSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    // The last 30 times the customer opened their app page (newest last): when,
+    // and where the phone was if it allowed location. See customerAppController.js.
+    customerAppOpens: {
+      type: [
+        {
+          _id: false,
+          at: { type: Date, default: Date.now },
+          lat: { type: Number },
+          lng: { type: Number },
+          accuracy: { type: Number },
+        },
+      ],
+      default: undefined,
+    },
     lastLocationLat: {
       type: Number,
     },

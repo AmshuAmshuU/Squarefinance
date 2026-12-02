@@ -5,6 +5,7 @@ import { useToast } from "../context/ToastContext";
 import { useUI } from "../context/UIContext";
 import { sendLocationLinkToCustomer } from "../services/location.service";
 import { getLoanLocationHistory } from "../services/locationUpdate.service";
+import { getCustomerAppOpens } from "../services/location.service";
 
 // Small discreet control pair shown on every loan's view/edit page:
 //   - "Customer location" opens the last-shared coordinates in Google Maps
@@ -20,6 +21,7 @@ const CustomerLocationPanel = ({ lat, lng, lastLocationAt, loanModel, loanId }) 
   const [sending, setSending] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState([]);
+  const [opens, setOpens] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const hasLocation = typeof lat === "number" && typeof lng === "number";
 
@@ -31,6 +33,12 @@ const CustomerLocationPanel = ({ lat, lng, lastLocationAt, loanModel, loanId }) 
     try {
       const res = await getLoanLocationHistory(loanModel, loanId);
       setHistory(res.data?.items || []);
+      try {
+        const o = await getCustomerAppOpens(loanModel, loanId);
+        setOpens(o?.items || []);
+      } catch {
+        setOpens([]);
+      }
     } catch (err) {
       setHistory([]);
       showToast(err.message || "Could not load the location history", "error");
@@ -142,10 +150,11 @@ const CustomerLocationPanel = ({ lat, lng, lastLocationAt, loanModel, loanId }) 
                   Close
                 </button>
               </div>
+              <h3 style={{ margin: "4px 0 6px", fontSize: 13, fontWeight: 900, color: hc.text }}>Location link shares</h3>
               {historyLoading ? (
                 <p style={{ fontSize: 12, color: hc.muted }}>Loading...</p>
               ) : history.length === 0 ? (
-                <p style={{ fontSize: 12, color: hc.muted }}>This customer has not shared a location yet.</p>
+                <p style={{ fontSize: 12, color: hc.muted }}>Nothing shared through the location link yet.</p>
               ) : (
                 history.map((h, i) => (
                   <div key={h._id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: i ? `1px solid ${hc.border}` : "none" }}>
@@ -165,6 +174,33 @@ const CustomerLocationPanel = ({ lat, lng, lastLocationAt, loanModel, loanId }) 
                     >
                       Open map
                     </button>
+                  </div>
+                ))
+              )}
+
+              <h3 style={{ margin: "18px 0 6px", fontSize: 13, fontWeight: 900, color: hc.text }}>Customer app opens (last 30)</h3>
+              {historyLoading ? null : opens.length === 0 ? (
+                <p style={{ fontSize: 12, color: hc.muted }}>The customer has not opened the app yet.</p>
+              ) : (
+                opens.map((o, i) => (
+                  <div key={`${o.at}-${i}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: i ? `1px solid ${hc.border}` : "none" }}>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: hc.text }}>
+                        {new Date(o.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })}
+                      </div>
+                      <div style={{ fontSize: 11, color: hc.muted, marginTop: 2 }}>
+                        {typeof o.lat === "number" ? `${Number(o.lat).toFixed(5)}, ${Number(o.lng).toFixed(5)}` : "No location shared"}
+                      </div>
+                    </div>
+                    {typeof o.lat === "number" && (
+                      <button
+                        type="button"
+                        onClick={() => window.open(`https://www.google.com/maps?q=${o.lat},${o.lng}`, "_blank", "noopener,noreferrer")}
+                        style={{ fontSize: 11, fontWeight: 800, padding: "7px 12px", borderRadius: 10, border: "none", background: hc.btnBg, color: hc.btnText, cursor: "pointer", whiteSpace: "nowrap" }}
+                      >
+                        Open map
+                      </button>
+                    )}
                   </div>
                 ))
               )}

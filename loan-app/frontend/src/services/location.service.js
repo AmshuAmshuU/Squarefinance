@@ -48,3 +48,9 @@ export const getCustomerAppLink = async (loanModel, loanId) => {
   const res = await apiHandler(`/api/customer-app/link/${loanModel}/${loanId}`);
   return res.data;
 };
+
+// The last 30 times the customer opened their app page (newest first), staff-facing.
+export const getCustomerAppOpens = async (loanModel, loanId) => {
+  const res = await apiHandler(`/api/customer-app/opens/${loanModel}/${loanId}`);
+  return res.data;
+};

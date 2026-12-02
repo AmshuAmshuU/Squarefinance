@@ -11,7 +11,7 @@ const getCustomerAppLink = asyncHandler(async (req, res, next) => {
   const entry = MODELS.find((m) => m.name === loanModel);
   if (!entry) return next(new ErrorHandler("Invalid loan type", 400));
 
-  const loan = await entry.Model.findById(loanId).select("customerToken mobileNumbers");
+  const loan = await entry.Model.findById(loanId).select({ customerToken: 1, mobileNumbers: 1, customerAppOpens: { $slice: -1 } });
   if (!loan) return next(new ErrorHandler("Loan not found", 404));
   if (!loan.customerToken) {
     return next(new ErrorHandler("This loan has no customer link yet", 404));
@@ -20,6 +20,10 @@ const getCustomerAppLink = asyncHandler(async (req, res, next) => {
     link: buildCustomerAppLink(loan.customerToken),
     // numbers on file, for the "Send on WhatsApp" button on the loan page
     mobileNumbers: (loan.mobileNumbers || []).filter(Boolean),
+    // last time the customer opened the app, and whether the phone shared its location
+    lastOpen: loan.customerAppOpens?.length
+      ? { at: loan.customerAppOpens[0].at, hasLocation: typeof loan.customerAppOpens[0].lat === "number" }
+      : null,
   });
 });
 
@@ -75,7 +79,7 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
 
   let loan = null, loanModel = null;
   for (const { Model, name } of MODELS) {
-    loan = await Model.findOne({ customerToken: token }).select("loanNumber customerName vehicleNumber status customerPhoto").lean();
+    loan = await Model.findOne({ customerToken: token }).select("loanNumber customerName vehicleNumber tenureMonths status customerPhoto").lean();
     if (loan) { loanModel = name; break; }
   }
   if (!loan) return next(new ErrorHandler("This link is not valid", 404));
@@ -85,6 +89,7 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
     customerName: loan.customerName || null,
     loanNumber: loan.loanNumber,
     vehicleNumber: loanModel === "Loan" ? loan.vehicleNumber || null : null,
+    tenureMonths: loanModel === "Loan" ? loan.tenureMonths || null : null,
     photoUrl: listPhotoUrl(loan.customerPhoto),
     loanType: loanModel, // Loan / WeeklyLoan / DailyLoan / InterestLoan
     closed: loan.status === "Closed",
@@ -114,3 +119,66 @@ const getCustomerPage = asyncHandler(async (req, res, next) => {
 });
 
 module.exports.getCustomerPage = getCustomerPage;
+
+// ---------------------------------------------------------------------------
+// PUBLIC: the customer's phone reports "the app was just opened" (with its
+// location when the phone allows it). Keeps the last 30 opens per loan and
+// refreshes the loan's "Customer location" - but NEVER alerts staff (Karthik:
+// with 200+ customers, a buzz on every open would be too much). Opens within
+// 2 minutes of each other count as one.
+// ---------------------------------------------------------------------------
+const OPEN_WINDOW_MS = 2 * 60 * 1000;
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+
+const recordAppOpen = asyncHandler(async (req, res, next) => {
+  const token = String(req.params.token || "");
+  if (!TOKEN_SHAPE.test(token)) return next(new ErrorHandler("This link is not valid", 404));
+  const { lat, lng, accuracy } = req.body || {};
+  const hasLocation = isNum(lat) && isNum(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+  for (const { Model } of MODELS) {
+    const loan = await Model.findOne({ customerToken: token }).select({ status: 1, customerAppOpens: { $slice: -1 } }).lean();
+    if (!loan) continue;
+    // Closed loans are not followed any more
+    if (loan.status === "Closed") return sendResponse(res, 200, "success", "ok", null, { recorded: false });
+
+    const last = loan.customerAppOpens?.[0];
+    const now = new Date();
+    const set = {};
+    if (hasLocation) { set.lastLocationLat = lat; set.lastLocationLng = lng; set.lastLocationAt = now; }
+
+    if (last && now - new Date(last.at) < OPEN_WINDOW_MS) {
+      // Same visit: only fill in the location if the first report had none
+      if (hasLocation && typeof last.lat !== "number") {
+        const count = (await Model.findById(loan._id).select("customerAppOpens").lean()).customerAppOpens.length;
+        const fill = { ...set, [`customerAppOpens.${count - 1}.lat`]: lat, [`customerAppOpens.${count - 1}.lng`]: lng };
+        if (isNum(accuracy)) fill[`customerAppOpens.${count - 1}.accuracy`] = Math.round(accuracy);
+        await Model.updateOne({ _id: loan._id }, { $set: fill }, { timestamps: false });
+      }
+      return sendResponse(res, 200, "success", "ok", null, { recorded: false });
+    }
+
+    const entry = { at: now };
+    if (hasLocation) { entry.lat = lat; entry.lng = lng; if (isNum(accuracy)) entry.accuracy = Math.round(accuracy); }
+    await Model.updateOne(
+      { _id: loan._id },
+      { $push: { customerAppOpens: { $each: [entry], $slice: -30 } }, ...(hasLocation ? { $set: set } : {}) },
+      { timestamps: false }
+    );
+    return sendResponse(res, 200, "success", "ok", null, { recorded: true });
+  }
+  return next(new ErrorHandler("This link is not valid", 404));
+});
+
+// Staff: the last 30 app opens of one loan, newest first.
+const getAppOpens = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  const entry = MODELS.find((m) => m.name === loanModel);
+  if (!entry) return next(new ErrorHandler("Invalid loan type", 400));
+  const loan = await entry.Model.findById(loanId).select("customerAppOpens").lean();
+  if (!loan) return next(new ErrorHandler("Loan not found", 404));
+  sendResponse(res, 200, "success", "App opens", null, { items: [...(loan.customerAppOpens || [])].reverse() });
+});
+
+module.exports.recordAppOpen = recordAppOpen;
+module.exports.getAppOpens = getAppOpens;
