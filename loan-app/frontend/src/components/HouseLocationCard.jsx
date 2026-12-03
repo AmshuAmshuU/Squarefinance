@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { MapPin } from "lucide-react";
 import { useUI } from "../context/UIContext";
 import { getUserFromToken } from "../utils/auth";
+import HousePhoto from "./HousePhoto";
 
 // The customer's HOUSE location on Google Maps, kept on the loan right under
 // the address. Staff either paste a Google Maps link (copied from Google Maps,
@@ -12,6 +13,7 @@ import { getUserFromToken } from "../utils/auth";
 //
 // value    : { link, savedBy, savedAt } | null/undefined
 // onChange : (newValue | null) => void   (omit, or readOnly, for view-only)
+// housePhoto (vehicle loans only): { loanId, temp, onTempChange } - adds the small house photo tile above Save.
 
 const COORDS = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
 
@@ -65,7 +67,7 @@ const whenText = (value) => {
   return parts.join(" · ");
 };
 
-const HouseLocationCard = ({ value, onChange, readOnly = false }) => {
+const HouseLocationCard = ({ value, onChange, readOnly = false, housePhoto = null }) => {
   const { isDarkMode } = useUI();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -134,6 +136,42 @@ const HouseLocationCard = ({ value, onChange, readOnly = false }) => {
     ...extra,
   });
 
+  const photoTile = housePhoto ? (
+    <HousePhoto loanId={housePhoto.loanId} temp={housePhoto.temp} onTempChange={housePhoto.onTempChange} readOnly={readOnly} />
+  ) : null;
+  const saveBtn = (
+    <button type="button" onClick={save} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent", width: "100%", textAlign: "center" })}>
+      Save
+    </button>
+  );
+  const inputEl = (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (error) setError("");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save();
+        }
+      }}
+      placeholder="Paste a Google Maps link"
+      style={{ flex: 1, minWidth: 0, width: "100%", fontSize: 13, padding: "8px 10px", borderRadius: 10, border: `1px solid ${c.inputBorder}`, background: c.inputBg, color: c.text, outline: "none" }}
+    />
+  );
+  const gps = (
+    <>
+      <p style={{ margin: "8px 0 0", fontSize: 11, color: c.muted, textAlign: "center" }}>or, if you are at the house</p>
+      <button type="button" onClick={useMyLocation} disabled={locating} style={btn({ width: "100%", marginTop: 6, opacity: locating ? 0.6 : 1 })}>
+        {locating ? "Finding you..." : "Use my current location"}
+      </button>
+      {error && <p style={{ margin: "8px 0 0", fontSize: 11, color: c.err }}>{error}</p>}
+    </>
+  );
+
   return (
     <div className="house-location-card" style={{ background: c.bg, border: `1px solid ${c.border}`, borderRadius: 14, padding: "10px 12px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
@@ -142,54 +180,76 @@ const HouseLocationCard = ({ value, onChange, readOnly = false }) => {
       </div>
 
       {hasValue ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 140 }}>
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 800, color: c.ok }}>Location saved</p>
-            <p style={{ margin: "2px 0 0", fontSize: 11, color: c.muted }}>
-              {describeLink(value.link)}
-              {whenText(value) ? ` - ${whenText(value)}` : ""}
-            </p>
+        photoTile ? (
+          // Vehicle loans: text + buttons on the left, the house photo tile in the narrow right column
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 68px", gap: 10, alignItems: "start" }}>
+            <div>
+              <p style={{ margin: 0, fontSize: 13, fontWeight: 800, color: c.ok }}>Location saved</p>
+              <p style={{ margin: "2px 0 8px", fontSize: 11, color: c.muted }}>
+                {describeLink(value.link)}
+                {whenText(value) ? ` - ${whenText(value)}` : ""}
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" onClick={openMap} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent" })}>
+                  Open in Maps
+                </button>
+                {editable && (
+                  <button type="button" onClick={() => onChange(null)} style={btn({ color: c.err })}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+            {photoTile}
           </div>
-          <button type="button" onClick={openMap} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent" })}>
-            Open in Maps
-          </button>
-          {editable && (
-            <button type="button" onClick={() => onChange(null)} style={btn({ color: c.err })}>
-              Remove
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ flex: 1, minWidth: 140 }}>
+              <p style={{ margin: 0, fontSize: 13, fontWeight: 800, color: c.ok }}>Location saved</p>
+              <p style={{ margin: "2px 0 0", fontSize: 11, color: c.muted }}>
+                {describeLink(value.link)}
+                {whenText(value) ? ` - ${whenText(value)}` : ""}
+              </p>
+            </div>
+            <button type="button" onClick={openMap} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent" })}>
+              Open in Maps
             </button>
-          )}
-        </div>
+            {editable && (
+              <button type="button" onClick={() => onChange(null)} style={btn({ color: c.err })}>
+                Remove
+              </button>
+            )}
+          </div>
+        )
       ) : editable ? (
-        <div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input
-              type="text"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                if (error) setError("");
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  save();
-                }
-              }}
-              placeholder="Paste a Google Maps link"
-              style={{ flex: 1, minWidth: 0, fontSize: 13, padding: "8px 10px", borderRadius: 10, border: `1px solid ${c.inputBorder}`, background: c.inputBg, color: c.text, outline: "none" }}
-            />
-            <button type="button" onClick={save} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent" })}>
-              Save
-            </button>
+        photoTile ? (
+          // Vehicle loans: the house photo tile sits in a narrow right column, above Save (which moves down).
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 68px", gap: 10 }}>
+            <div>
+              {inputEl}
+              {gps}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
+              {photoTile}
+              {saveBtn}
+            </div>
           </div>
-          <p style={{ margin: "8px 0 0", fontSize: 11, color: c.muted, textAlign: "center" }}>or, if you are at the house</p>
-          <button type="button" onClick={useMyLocation} disabled={locating} style={btn({ width: "100%", marginTop: 6, opacity: locating ? 0.6 : 1 })}>
-            {locating ? "Finding you..." : "Use my current location"}
-          </button>
-          {error && <p style={{ margin: "8px 0 0", fontSize: 11, color: c.err }}>{error}</p>}
-        </div>
+        ) : (
+          <div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {inputEl}
+              <button type="button" onClick={save} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent" })}>
+                Save
+              </button>
+            </div>
+            {gps}
+          </div>
+        )
       ) : (
-        <p style={{ margin: 0, fontSize: 12, color: c.muted }}>Not added</p>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <p style={{ margin: 0, fontSize: 12, color: c.muted }}>Not added</p>
+          {photoTile}
+        </div>
       )}
     </div>
   );

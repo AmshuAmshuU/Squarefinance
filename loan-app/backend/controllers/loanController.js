@@ -22,7 +22,7 @@ const { tenureOverExpr, VEHICLE_STATUSES, istTodayStart } = require("../utils/te
 const { notifyAdmins } = require("./notificationController");
 const LoanDraft = require("../models/LoanDraft");
 const { adoptTempPhoto, removeLoanPhoto } = require("./photoController");
-const { removeLoanDocuments } = require("./documentController");
+const { removeLoanDocuments, adoptTempHousePhoto } = require("./documentController");
 const { listPhotoUrl } = require("../utils/cloudinaryPhotos");
 const { closeDraftWithLoan } = require("./loanDraftController");
 const { needsRateApproval, MIN_FREE_RATE } = require("../utils/rateApproval");
@@ -216,6 +216,7 @@ const createLoan = asyncHandler(async (req, res, next) => {
 
   // Attach the customer photo taken while filling in the form (if any)
   await adoptTempPhoto(req.body.photoTempId, "Loan", loan, req.user);
+  await adoptTempHousePhoto(customerDetails?.housePhotoTemp?.token, loan, req.user);
 
   // Generate EMIs
   const emis = [];

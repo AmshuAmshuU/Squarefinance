@@ -20,7 +20,11 @@ const DOCS = [
   { key: "insurance", label: "Insurance" },
 ];
 const KEYS = DOCS.map((d) => d.key);
-const labelOf = (key) => DOCS.find((d) => d.key === key)?.label || key;
+// The house photo (inside the House location card) is stored like a sixth paper and follows the same
+// approval rules, but it is not one of the five papers customers see.
+const HOUSE_KEY = "housePhoto";
+const ALL_KEYS = [...KEYS, HOUSE_KEY];
+const labelOf = (key) => (key === HOUSE_KEY ? "House Photo" : DOCS.find((d) => d.key === key)?.label || key);
 
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
@@ -43,7 +47,7 @@ const checkReady = (next) => {
   return true;
 };
 const checkKey = (key, next) => {
-  if (!KEYS.includes(key)) { next(new ErrorHandler("Unknown document", 400)); return false; }
+  if (!ALL_KEYS.includes(key)) { next(new ErrorHandler("Unknown document", 400)); return false; }
   return true;
 };
 const urlsFor = (note) => (note?.publicId ? { thumbUrl: store.docThumbUrl(note.publicId, note.version), fullUrl: store.docFullUrl(note.publicId, note.version) } : {});
@@ -160,12 +164,50 @@ const deleteDocument = asyncHandler(async (req, res, next) => {
   sendResponse(res, 200, "success", "Delete request sent to Super Admin for approval", null, { applied: false, pendingApproval: true });
 });
 
+// ---------------------------------------------------------------- house photo
+const getHousePhoto = asyncHandler(async (req, res, next) => {
+  const loan = await loadLoan(req.params.loanId, next);
+  if (!loan) return;
+  const note = loan.vehicleDocuments?.[HOUSE_KEY];
+  const p = await pendingFor(loan._id, HOUSE_KEY);
+  sendResponse(res, 200, "success", "House photo fetched", null, {
+    hasPhoto: !!note?.publicId,
+    ...urlsFor(note),
+    uploadedAt: note?.uploadedAt || null,
+    pending: p ? { action: p.requestedData?.action, requestedByName: p.requestedBy?.name || null, requestedAt: p.createdAt } : null,
+    canChange: canEdit(req.user),
+    isSuperAdmin: req.user.role === "SUPER_ADMIN",
+  });
+});
+
+// Picture taken while the loan is still being created (the loan has no id yet): stored as a temp file,
+// attached to the loan when it is created (adoptTempHousePhoto) - creating a loan needs no approval.
+const uploadTempHouse = asyncHandler(async (req, res, next) => {
+  if (!checkReady(next)) return;
+  if (!req.file) return next(new ErrorHandler("Please choose a picture", 400));
+  if (!(req.user.role === "SUPER_ADMIN" || req.user.permissions?.loans?.create === true)) return next(new ErrorHandler("You do not have permission to create loans", 403));
+  const token = store.newToken();
+  const up = await store.uploadBuffer(req.file.buffer, store.tempPublicId(token));
+  sendResponse(res, 200, "success", "Picture uploaded", null, { token, version: up.version, thumbUrl: store.docThumbUrl(up.public_id, up.version) });
+});
+
 // ---------------------------------------------------------------- hooks used by other controllers
+// Attaches the temp house photo from the Add Loan form to the freshly created loan. Never throws.
+const adoptTempHousePhoto = async (token, loan, user) => {
+  if (!token || !store.isValidToken(token) || !store.isConfigured()) return;
+  try {
+    const moved = await store.renameAsset(store.tempPublicId(token), store.docPublicId(loan._id, HOUSE_KEY));
+    await saveNote(loan._id, HOUSE_KEY, { publicId: moved.public_id, version: moved.version, bytes: moved.bytes, uploadedBy: user?._id, uploadedAt: new Date() });
+  } catch (err) {
+    console.error("Could not attach the house photo to the new loan:", err.message || err);
+  }
+};
+
 // Removes every document picture of a deleted vehicle loan from Cloudinary (frees space).
 const removeLoanDocuments = async (loan) => {
   const docs = loan?.vehicleDocuments;
   if (!docs) return;
-  for (const key of KEYS) if (docs[key]?.publicId) await store.destroyAsset(docs[key].publicId);
+  for (const key of ALL_KEYS) if (docs[key]?.publicId) await store.destroyAsset(docs[key].publicId);
 };
 
-module.exports = { receiveDoc, getDocuments, setDocument, deleteDocument, removeLoanDocuments, saveNote, DOCS, KEYS, labelOf };
+module.exports = { receiveDoc, getDocuments, setDocument, deleteDocument, getHousePhoto, uploadTempHouse, adoptTempHousePhoto, removeLoanDocuments, saveNote, DOCS, KEYS, labelOf };

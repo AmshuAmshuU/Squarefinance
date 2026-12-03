@@ -337,6 +337,7 @@ const loanSchema = new mongoose.Schema(
       permit: { type: Object },
       fc: { type: Object },
       insurance: { type: Object },
+      housePhoto: { type: Object }, // photo of the customer's house (shown inside the House location card)
     },
     // The last 30 times the customer opened their app page (newest last): when,
     // and where the phone was if it allowed location. See customerAppController.js.

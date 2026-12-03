@@ -899,6 +899,11 @@ const LoanForm = ({
                     value={formik.values.customerDetails.houseLocation}
                     onChange={(v) => formik.setFieldValue("customerDetails.houseLocation", v)}
                     readOnly={isViewOnly}
+                    housePhoto={{
+                      loanId: initialData?._id && initialData._id !== "undefined" ? initialData._id : null,
+                      temp: formik.values.customerDetails.housePhotoTemp,
+                      onTempChange: (v) => formik.setFieldValue("customerDetails.housePhotoTemp", v),
+                    }}
                   />
                 </div>
               </div>
