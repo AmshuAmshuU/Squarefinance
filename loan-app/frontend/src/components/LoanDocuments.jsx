@@ -5,6 +5,7 @@ import { useToast } from "../context/ToastContext";
 import { useUI } from "../context/UIContext";
 import { getDocuments, setDocument, deleteDocument } from "../services/vehicleDocuments.service";
 import { compressDocument } from "../utils/docCompress";
+import PhotoSourcePicker from "./PhotoSourcePicker";
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 
@@ -20,7 +21,7 @@ const LoanDocuments = ({ loanId }) => {
   const [viewKey, setViewKey] = useState(null);
   const [zoom, setZoom] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const fileRef = useRef(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const pickKeyRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -44,11 +45,10 @@ const LoanDocuments = ({ loanId }) => {
 
   const choose = (key) => {
     pickKeyRef.current = key;
-    if (fileRef.current) { fileRef.current.value = ""; fileRef.current.click(); }
+    setSheetOpen(true); // "Take photo" or "Choose from gallery"
   };
 
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
+  const onFile = async (file) => {
     const key = pickKeyRef.current;
     if (!file || !key) return;
     setBusyKey(key);
@@ -131,7 +131,7 @@ const LoanDocuments = ({ loanId }) => {
         </div>
       )}
 
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+      <PhotoSourcePicker open={sheetOpen} onClose={() => setSheetOpen(false)} onFile={onFile} title={info?.docs?.find((d) => d.key === pickKeyRef.current)?.label || "Add picture"} />
 
       {view &&
         typeof document !== "undefined" &&

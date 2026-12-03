@@ -1,11 +1,12 @@
 "use client";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, Home } from "lucide-react";
 import { useToast } from "../context/ToastContext";
 import { useUI } from "../context/UIContext";
 import { getHousePhoto, setHousePhoto, deleteHousePhoto, uploadTempHousePhoto } from "../services/vehicleDocuments.service";
 import { compressDocument } from "../utils/docCompress";
+import PhotoSourcePicker from "./PhotoSourcePicker";
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 
@@ -22,7 +23,7 @@ const HousePhoto = ({ loanId, temp, onTempChange, readOnly = false }) => {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const fileRef = useRef(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const creating = !loanId;
 
   const load = useCallback(async () => {
@@ -42,10 +43,9 @@ const HousePhoto = ({ loanId, temp, onTempChange, readOnly = false }) => {
   const pending = !creating && info?.pending;
   const canChange = !readOnly && (creating || info?.canChange);
 
-  const choose = () => { if (fileRef.current) { fileRef.current.value = ""; fileRef.current.click(); } };
+  const choose = () => setSheetOpen(true); // "Take photo" or "Choose from gallery"
 
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
+  const onFile = async (file) => {
     if (!file) return;
     setBusy(true);
     try {
@@ -129,7 +129,7 @@ const HousePhoto = ({ loanId, temp, onTempChange, readOnly = false }) => {
         {busy && <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", color: "#fff", fontSize: 9, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>Wait…</span>}
       </button>
 
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+      <PhotoSourcePicker open={sheetOpen} onClose={() => setSheetOpen(false)} onFile={onFile} title="House photo" />
 
       {open &&
         typeof document !== "undefined" &&
