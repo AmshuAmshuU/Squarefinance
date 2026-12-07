@@ -54,3 +54,9 @@ export const getCustomerAppOpens = async (loanModel, loanId) => {
   const res = await apiHandler(`/api/customer-app/opens/${loanModel}/${loanId}`);
   return res.data;
 };
+
+// Super Admin: send a test notification to the customer app phone(s) of one loan.
+export const sendCustomerTestNotification = async (loanModel, loanId) => {
+  const res = await apiHandler(`/api/customer-app/test-notification/${loanModel}/${loanId}`, { method: "POST" });
+  return res;
+};

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useToast } from "../context/ToastContext";
 import { useUI } from "../context/UIContext";
-import { getCustomerAppLink } from "../services/location.service";
+import { getCustomerAppLink, sendCustomerTestNotification } from "../services/location.service";
 
 // Bottom of every loan page (all 4 loan types): the loan's permanent
 // customer-app link, with Copy and "Send on WhatsApp". The WhatsApp button opens
@@ -23,6 +23,9 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
   const [link, setLink] = useState("");
   const [numbers, setNumbers] = useState([]);
   const [lastOpen, setLastOpen] = useState(null);
+  const [appDevices, setAppDevices] = useState([]);
+  const [canSendTest, setCanSendTest] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [picked, setPicked] = useState(0);
   const [failed, setFailed] = useState(false);
 
@@ -35,6 +38,8 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
         setLink(d?.link || "");
         setNumbers(d?.mobileNumbers || []);
         setLastOpen(d?.lastOpen || null);
+        setAppDevices(d?.appDevices || []);
+        setCanSendTest(!!d?.canSendTest);
       })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
@@ -56,6 +61,18 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
         sel.addRange(range);
       }
       showToast("Press and hold the link to copy it", "info");
+    }
+  };
+
+  const sendTest = async () => {
+    setTesting(true);
+    try {
+      const res = await sendCustomerTestNotification(loanModel, loanId);
+      showToast(res?.message || "Test notification sent", "success");
+    } catch (err) {
+      showToast(err.message || "Could not send the test notification", "error");
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -123,6 +140,22 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
               ? new Date(lastOpen.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
               : "not opened yet"}
           </div>
+          <div>
+            <span style={{ color: c.label }}>App on phone: </span>
+            {appDevices.length
+              ? <span style={{ color: "#059669" }}>Yes{appDevices.length > 1 ? ` (${appDevices.length} phones)` : ""}{appDevices[0]?.model ? ` - ${appDevices[0].model}` : ""}</span>
+              : "No"}
+          </div>
+          {canSendTest && appDevices.length > 0 && (
+            <button
+              type="button"
+              onClick={sendTest}
+              disabled={testing}
+              style={{ ...btn, marginTop: 6, background: c.btnBg, color: c.btnText, cursor: testing ? "wait" : "pointer", opacity: testing ? 0.6 : 1 }}
+            >
+              {testing ? "Sending…" : "Send test notification"}
+            </button>
+          )}
           {lastOpen && (
             <div>
               <span style={{ color: c.label }}>Location: </span>

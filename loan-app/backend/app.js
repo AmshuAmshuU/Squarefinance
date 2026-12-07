@@ -77,6 +77,25 @@ const allowedOrigins = rawAllowedOrigins
   .map((o) => o.trim().replace(/\/$/, "")) // Remove trailing slashes
   .filter((o) => o !== "");
 
+// The Android customer APP shows its own start screen from https://localhost (Capacitor) and calls ONLY the public
+// customer-page routes from there (register for notifications, report an open). Allow that origin for those routes
+// only - no cookies/credentials - so the rest of the API keeps its normal allowlist.
+const CUSTOMER_APP_ORIGINS = ["https://localhost", "capacitor://localhost", "http://localhost"];
+app.use(
+  "/api/customer-app/page",
+  cors({
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      const o = origin.replace(/\/$/, "");
+      // the app's start screen + the website itself (same list as below) + local development
+      cb(null, CUSTOMER_APP_ORIGINS.includes(o) || allowedOrigins.includes(o) || o.includes("localhost:") || o.includes("127.0.0.1:"));
+    },
+    credentials: false,
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type"],
+  })
+);
+
 app.use(
   cors({
     origin: function (origin, callback) {

@@ -5,6 +5,8 @@ const sendResponse = require("../utils/response");
 const ErrorHandler = require("../utils/ErrorHandler");
 const { MODELS } = require("../utils/customerLocation");
 const { buildCustomerAppLink } = require("../utils/customerApp");
+const CustomerDevice = require("../models/CustomerDevice");
+const fcm = require("../utils/fcm");
 
 const getCustomerAppLink = asyncHandler(async (req, res, next) => {
   const { loanModel, loanId } = req.params;
@@ -16,7 +18,11 @@ const getCustomerAppLink = asyncHandler(async (req, res, next) => {
   if (!loan.customerToken) {
     return next(new ErrorHandler("This loan has no customer link yet", 404));
   }
+  const devices = await CustomerDevice.find({ loanModel, loanId: loan._id }).sort({ lastSeenAt: -1 }).select("deviceModel appVersion lastSeenAt createdAt").lean();
   sendResponse(res, 200, "success", "Customer link", null, {
+    // phones with the customer APP installed and registered for notifications
+    appDevices: devices.map((d) => ({ model: d.deviceModel, appVersion: d.appVersion, lastSeenAt: d.lastSeenAt, since: d.createdAt })),
+    canSendTest: req.user.role === "SUPER_ADMIN",
     link: buildCustomerAppLink(loan.customerToken),
     // numbers on file, for the "Send on WhatsApp" button on the loan page
     mobileNumbers: (loan.mobileNumbers || []).filter(Boolean),
@@ -214,3 +220,49 @@ const getAppOpens = asyncHandler(async (req, res, next) => {
 
 module.exports.recordAppOpen = recordAppOpen;
 module.exports.getAppOpens = getAppOpens;
+
+// ---------------------------------------------------------------------------
+// PUBLIC: the customer APP (Android) registers its notification ID for the loan behind its permanent link.
+// Keeps the newest 3 phones per loan. Opening the app again just refreshes "last seen".
+// ---------------------------------------------------------------------------
+const MAX_DEVICES_PER_LOAN = 3;
+const registerDevice = asyncHandler(async (req, res, next) => {
+  const token = String(req.params.token || "");
+  if (!TOKEN_SHAPE.test(token)) return next(new ErrorHandler("This link is not valid", 404));
+  const fcmToken = String(req.body?.fcmToken || "").trim();
+  if (fcmToken.length < 20 || fcmToken.length > 4096) return next(new ErrorHandler("Invalid notification ID", 400));
+  const clip = (v) => String(v || "").slice(0, 80);
+
+  for (const { Model, name } of MODELS) {
+    const loan = await Model.findOne({ customerToken: token }).select("_id").lean();
+    if (!loan) continue;
+    await CustomerDevice.findOneAndUpdate(
+      { fcmToken },
+      { $set: { loanModel: name, loanId: loan._id, appVersion: clip(req.body?.appVersion), deviceModel: clip(req.body?.deviceModel), lastSeenAt: new Date() } },
+      { upsert: true, setDefaultsOnInsert: true }
+    );
+    const extra = await CustomerDevice.find({ loanModel: name, loanId: loan._id }).sort({ lastSeenAt: -1 }).skip(MAX_DEVICES_PER_LOAN).select("_id").lean();
+    if (extra.length) await CustomerDevice.deleteMany({ _id: { $in: extra.map((d) => d._id) } });
+    return sendResponse(res, 200, "success", "Registered", null, { registered: true });
+  }
+  return next(new ErrorHandler("This link is not valid", 404));
+});
+
+// SUPER ADMIN: send a test notification to every app phone of one loan (used while setting up a phone).
+const sendTestNotification = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!MODELS.find((m) => m.name === loanModel)) return next(new ErrorHandler("Invalid loan type", 400));
+  const devices = await CustomerDevice.find({ loanModel, loanId }).lean();
+  if (!devices.length) return next(new ErrorHandler("No phone with the customer app is registered for this loan yet", 400));
+  if (!fcm.isConfigured()) return next(new ErrorHandler("Notifications are not set up on the server yet", 503));
+  const r = await fcm.sendToTokens(devices.map((d) => d.fcmToken), {
+    title: "Square Finance",
+    body: "Test notification from the Square Finance office.",
+    data: { kind: "test" },
+  });
+  if (r.deadTokens.length) await CustomerDevice.deleteMany({ fcmToken: { $in: r.deadTokens } });
+  sendResponse(res, 200, "success", r.sent ? `Sent to ${r.sent} phone${r.sent === 1 ? "" : "s"}` : "Could not reach the phone", null, r);
+});
+
+module.exports.registerDevice = registerDevice;
+module.exports.sendTestNotification = sendTestNotification;
