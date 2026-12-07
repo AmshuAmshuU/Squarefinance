@@ -60,3 +60,18 @@ export const sendCustomerTestNotification = async (loanModel, loanId) => {
   const res = await apiHandler(`/api/customer-app/test-notification/${loanModel}/${loanId}`, { method: "POST" });
   return res;
 };
+
+// Customer APP phone: its recent location reports (newest first), optionally only those after `since`.
+export const getPhoneLocations = async (loanModel, loanId, { since, limit } = {}) => {
+  const q = new URLSearchParams();
+  if (since) q.set("since", since);
+  if (limit) q.set("limit", String(limit));
+  const res = await apiHandler(`/api/customer-app/phone-locations/${loanModel}/${loanId}${q.toString() ? `?${q}` : ""}`, { silent: true });
+  return res.data;
+};
+
+// "Locate now": wakes the customer's phone so it reports its location at once (any staff member).
+export const locatePhoneNow = async (loanModel, loanId) => {
+  const res = await apiHandler(`/api/customer-app/locate-now/${loanModel}/${loanId}`, { method: "POST" });
+  return res;
+};

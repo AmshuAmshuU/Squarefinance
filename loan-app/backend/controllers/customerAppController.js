@@ -6,6 +6,7 @@ const ErrorHandler = require("../utils/ErrorHandler");
 const { MODELS } = require("../utils/customerLocation");
 const { buildCustomerAppLink } = require("../utils/customerApp");
 const CustomerDevice = require("../models/CustomerDevice");
+const CustomerLocation = require("../models/CustomerLocation");
 const fcm = require("../utils/fcm");
 
 const getCustomerAppLink = asyncHandler(async (req, res, next) => {
@@ -266,3 +267,76 @@ const sendTestNotification = asyncHandler(async (req, res, next) => {
 
 module.exports.registerDevice = registerDevice;
 module.exports.sendTestNotification = sendTestNotification;
+
+// ---------------------------------------------------------------------------
+// PUBLIC: the customer APP reports where the phone is (every 30 min by itself, on "Locate now", or at start).
+// Never alerts staff. Updates the loan's "Customer location" when there are coordinates.
+// ---------------------------------------------------------------------------
+const SOURCES = ["interval", "locate", "start"];
+const reportLocation = asyncHandler(async (req, res, next) => {
+  const token = String(req.params.token || "");
+  if (!TOKEN_SHAPE.test(token)) return next(new ErrorHandler("This link is not valid", 404));
+  const b = req.body || {};
+  const has = isNum(b.lat) && isNum(b.lng) && Math.abs(b.lat) <= 90 && Math.abs(b.lng) <= 180;
+  const clip = (v, n = 40) => (v == null ? undefined : String(v).slice(0, n));
+
+  for (const { Model, name } of MODELS) {
+    const loan = await Model.findOne({ customerToken: token }).select("_id status").lean();
+    if (!loan) continue;
+    const fixAt = isNum(b.fixTime) ? new Date(b.fixTime) : undefined;
+    await CustomerLocation.create({
+      loanModel: name,
+      loanId: loan._id,
+      lat: has ? b.lat : undefined,
+      lng: has ? b.lng : undefined,
+      accuracy: isNum(b.accuracy) ? Math.round(b.accuracy) : undefined,
+      fixAt: fixAt && !isNaN(fixAt) ? fixAt : undefined,
+      source: SOURCES.includes(b.source) ? b.source : "interval",
+      requestId: clip(b.requestId, 64),
+      battery: isNum(b.battery) ? Math.round(b.battery) : undefined,
+      charging: typeof b.charging === "boolean" ? b.charging : undefined,
+      permission: clip(b.permission, 20),
+      locationOn: typeof b.locationOn === "boolean" ? b.locationOn : undefined,
+      appVersion: clip(b.appVersion, 20),
+      deviceModel: clip(b.deviceModel, 60),
+    });
+    if (has) {
+      await Model.updateOne({ _id: loan._id }, { $set: { lastLocationLat: b.lat, lastLocationLng: b.lng, lastLocationAt: new Date() } }, { timestamps: false });
+    }
+    return sendResponse(res, 200, "success", "ok", null, { saved: true });
+  }
+  return next(new ErrorHandler("This link is not valid", 404));
+});
+
+// STAFF: the phone's recent location reports, newest first (default 48 = about a day at every 30 min).
+const getPhoneLocations = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!MODELS.find((m) => m.name === loanModel)) return next(new ErrorHandler("Invalid loan type", 400));
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 48));
+  const filter = { loanModel, loanId };
+  if (req.query.since) {
+    const since = new Date(req.query.since);
+    if (!isNaN(since)) filter.receivedAt = { $gt: since };
+  }
+  const items = await CustomerLocation.find(filter).sort({ receivedAt: -1 }).limit(limit).select("-__v -loanModel -loanId").lean();
+  sendResponse(res, 200, "success", "Phone locations", null, { items });
+});
+
+// STAFF (any role): "Locate now" - a silent signal that wakes the app on the phone so it reports at once.
+const locateNow = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!MODELS.find((m) => m.name === loanModel)) return next(new ErrorHandler("Invalid loan type", 400));
+  const devices = await CustomerDevice.find({ loanModel, loanId }).lean();
+  if (!devices.length) return next(new ErrorHandler("No phone with the customer app is registered for this loan yet", 400));
+  if (!fcm.isConfigured()) return next(new ErrorHandler("Notifications are not set up on the server yet", 503));
+  const requestId = require("crypto").randomBytes(8).toString("hex");
+  const requestedAt = new Date();
+  const r = await fcm.sendDataToTokens(devices.map((d) => d.fcmToken), { type: "locate", requestId });
+  if (r.deadTokens.length) await CustomerDevice.deleteMany({ fcmToken: { $in: r.deadTokens } });
+  console.log(`[Locate now] ${req.user?.name || req.user?._id} asked ${loanModel} ${loanId} (${r.sent} phone(s))`);
+  sendResponse(res, 200, "success", r.sent ? "Asked the phone for its location" : "Could not reach the phone", null, { ...r, requestId, requestedAt });
+});
+
+module.exports.reportLocation = reportLocation;
+module.exports.getPhoneLocations = getPhoneLocations;
+module.exports.locateNow = locateNow;

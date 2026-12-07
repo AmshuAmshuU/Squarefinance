@@ -50,4 +50,23 @@ async function sendToTokens(tokens, { title, body, data = {} }) {
   return { sent: res.successCount, failed: res.failureCount, deadTokens };
 }
 
-module.exports = { isConfigured, sendToTokens };
+// A SILENT data message (no notification shown) - used for "Locate now": it wakes the app on the phone even
+// when it is closed, and the app reports its location. High priority so it is delivered at once.
+async function sendDataToTokens(tokens, data) {
+  const m = getMessaging();
+  if (!m) throw new Error(initError || "Notifications are not set up on the server");
+  if (!tokens.length) return { sent: 0, failed: 0, deadTokens: [] };
+  const res = await m.sendEachForMulticast({
+    tokens,
+    data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
+    android: { priority: "high", ttl: 120 * 1000 },
+  });
+  const deadTokens = [];
+  res.responses.forEach((r, i) => {
+    const code = r.error?.code || "";
+    if (!r.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) deadTokens.push(tokens[i]);
+  });
+  return { sent: res.successCount, failed: res.failureCount, deadTokens };
+}
+
+module.exports = { isConfigured, sendToTokens, sendDataToTokens };

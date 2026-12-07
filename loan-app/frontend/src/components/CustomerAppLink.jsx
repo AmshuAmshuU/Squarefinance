@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useToast } from "../context/ToastContext";
 import { useUI } from "../context/UIContext";
 import { getCustomerAppLink, sendCustomerTestNotification } from "../services/location.service";
+import PhoneLocation from "./PhoneLocation";
 
 // Bottom of every loan page (all 4 loan types): the loan's permanent
 // customer-app link, with Copy and "Send on WhatsApp". The WhatsApp button opens
@@ -146,6 +147,7 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
               ? <span style={{ color: "#059669" }}>Yes{appDevices.length > 1 ? ` (${appDevices.length} phones)` : ""}{appDevices[0]?.model ? ` - ${appDevices[0].model}` : ""}</span>
               : "No"}
           </div>
+          {appDevices.length > 0 && <PhoneLocation loanModel={loanModel} loanId={loanId} c={c} />}
           {canSendTest && appDevices.length > 0 && (
             <button
               type="button"
