@@ -648,6 +648,34 @@ const getMapTrails = asyncHandler(async (req, res) => {
   sendResponse(res, 200, "success", "Trails", null, { trails });
 });
 
+// GET /map/homes -> every Active / For Seizing loan (all 4 types) with a saved HOUSE location, whether or not the
+// customer has the app ("Homes" button on the Full map). Short Google links are resolved once and remembered.
+const getMapHomes = asyncHandler(async (req, res) => {
+  const watches = await PhoneWatch.find({ on: true }).select("loanModel loanId").lean();
+  const watched = new Set(watches.map((w) => `${w.loanModel}:${w.loanId}`));
+  const loans = [];
+  for (const { Model, name } of MODELS) {
+    const found = await Model.find({ status: { $in: MAP_STATUSES }, "houseLocation.link": { $exists: true, $ne: "" } })
+      .select("loanNumber customerName vehicleNumber status mobileNumbers houseLocation.link").lean();
+    found.forEach((l) => loans.push({ name, l }));
+  }
+  const homes = [];
+  for (let i = 0; i < loans.length; i += 5) {
+    const part = loans.slice(i, i + 5);
+    const coords = await Promise.all(part.map(({ l }) => houseCoords(l.houseLocation.link).catch(() => null)));
+    part.forEach(({ name, l }, j) => {
+      if (!coords[j]) return;
+      homes.push({
+        loanModel: name, loanId: l._id, loanNumber: l.loanNumber, customerName: l.customerName,
+        vehicleNumber: name === "Loan" ? l.vehicleNumber || null : null, status: l.status,
+        mobileNumbers: (l.mobileNumbers || []).filter(Boolean).slice(0, 3),
+        watched: watched.has(`${name}:${l._id}`), lat: coords[j].lat, lng: coords[j].lng,
+      });
+    });
+  }
+  sendResponse(res, 200, "success", "Homes", null, { homes, saved: loans.length });
+});
+
 // POST /map/update-all -> wake every map phone once (like Locate now). Shared 10-minute wait for the whole office;
 // phones that reported in the last 5 minutes and uninstalled apps are skipped.
 const requestUpdateAll = asyncHandler(async (req, res, next) => {
@@ -689,4 +717,5 @@ const requestUpdateAll = asyncHandler(async (req, res, next) => {
 module.exports.getMapData = getMapData;
 module.exports.getMapTrail = getMapTrail;
 module.exports.getMapTrails = getMapTrails;
+module.exports.getMapHomes = getMapHomes;
 module.exports.requestUpdateAll = requestUpdateAll;

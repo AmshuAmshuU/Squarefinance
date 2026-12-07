@@ -5,15 +5,16 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import { useUI } from "../context/UIContext";
 import { loanPathFor, whenIST } from "../context/LocationAlertContext";
-import { getMapData, getMapTrail, getMapTrails, requestUpdateAll } from "../services/phoneMonitor.service";
+import { getMapData, getMapTrail, getMapTrails, getMapHomes, requestUpdateAll } from "../services/phoneMonitor.service";
 
 // "Full map": the last known spot of every customer-app phone whose loan is Active or For Seizing, on a free
 // OpenStreetMap map (Leaflet). Pinch / mouse-wheel to zoom, drag to move. Pins are coloured by how old the
 // position is; F = For Seizing, W = watched. Tapping a pin shows that customer's last 24 hours' trail and house.
 // Loads when the screen opens and after "Update all now" - there is no automatic refresh.
+// "Homes" shows ONLY customers' saved house locations (every Active / For Seizing loan, app or no app).
 const OFFICE = [12.92836, 77.560394];
 const COL = { g: "#639922", a: "#EF9F27", r: "#E24B4A", x: "#888780" };
-const FILTERS = [["all", "All"], ["watch", "Watched"], ["fs", "For Seizing"], ["veh", "Vehicle"]];
+const FILTERS = [["all", "All"], ["watch", "Watched"], ["fs", "For Seizing"], ["veh", "Vehicle"], ["homes", "Homes"]];
 const OFFICE_SVG = '<svg width="28" height="36" viewBox="0 0 28 36"><rect x="12.5" y="0" width="1.5" height="5" fill="#26215C"/><rect x="8" y="4" width="12" height="4" rx="1" fill="#26215C" stroke="#FAC775" stroke-width="1"/><rect x="3" y="8" width="22" height="26" rx="1.5" fill="#26215C" stroke="#FAC775" stroke-width="1.5"/><text x="14" y="25" text-anchor="middle" font-family="Arial" font-weight="700" font-size="10" fill="#FAC775">SF</text><rect x="1" y="33.5" width="26" height="2" rx="1" fill="#26215C"/></svg>';
 const HOME_SVG = '<div style="width:24px;height:24px;border-radius:50%;background:#E1F5EE;border:2px solid #0F6E56;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F6E56" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>';
 
@@ -39,6 +40,12 @@ const pinHtml = (colour, letters, big) => {
   return `<div style="position:relative;width:30px;height:${Math.ceil(15 + s * 0.71) + 4}px"><div class="sf-pin" style="left:${off}px;top:${off}px;width:${s}px;height:${s}px;background:${colour}">${letters ? `<b class="sf-L" style="font-size:${fs}px">${letters}</b>` : ""}</div></div>`;
 };
 const pinAnchor = (letters, big) => [15, 15 + (big ? 32 : letters ? 28 : 24) * 0.7071];
+// A customer's house (Homes button): green house circle, F / W letters at its corner.
+const homeHtml = (letters, big) => {
+  const s = big ? 32 : 26;
+  const fs = letters.length > 1 ? 11 : 13;
+  return `<div style="position:relative;width:${s}px;height:${s}px;border-radius:50%;background:#E1F5EE;border:2px solid #0F6E56;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,0.3)"><svg width="${big ? 17 : 14}" height="${big ? 17 : 14}" viewBox="0 0 24 24" fill="none" stroke="#0F6E56" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>${letters ? `<b class="sf-L" style="position:absolute;right:-8px;top:-9px;transform:none;font-size:${fs}px">${letters}</b>` : ""}</div>`;
+};
 
 const FullMap = () => {
   const { isDarkMode } = useUI();
@@ -47,6 +54,7 @@ const FullMap = () => {
     : { bg: "#f8fafc", card: "#ffffff", border: "#e2e8f0", text: "#0f172a", muted: "#64748b", link: "#1d4ed8", hover: "#eff6ff" };
 
   const [pins, setPins] = useState([]);
+  const [homes, setHomes] = useState(null); // loaded the first time "Homes" is pressed
   const [loadedAt, setLoadedAt] = useState(null);
   const [err, setErr] = useState("");
   const [ua, setUa] = useState(null); // { nextAt, lastAt, lastBy, waitMinutes }
@@ -130,8 +138,14 @@ const FullMap = () => {
     };
   }, [load]);
 
+  const isHome = filter === "homes";
+  useEffect(() => {
+    if (!isHome || homes) return;
+    getMapHomes().then((d) => setHomes(d.homes || [])).catch((e) => { setErr(e.message || "Could not load the homes"); setHomes([]); });
+  }, [isHome, homes]);
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
+    if (isHome) return (homes || []).filter((p) => !t || `${p.loanNumber} ${p.customerName} ${p.vehicleNumber || ""}`.toLowerCase().includes(t));
     return pins.filter((p) => {
       if (t && !`${p.loanNumber} ${p.customerName} ${p.vehicleNumber || ""}`.toLowerCase().includes(t)) return false;
       if (filter === "watch") return p.watched;
@@ -139,8 +153,17 @@ const FullMap = () => {
       if (filter === "veh") return p.loanModel === "Loan";
       return true;
     });
-  }, [pins, q, filter]);
+  }, [pins, homes, isHome, q, filter]);
   const selPin = useMemo(() => visible.find((p) => keyOf(p) === sel) || null, [visible, sel]);
+
+  // When "Homes" is pressed (and the homes have arrived), zoom out to show all of them.
+  useEffect(() => {
+    const Lf = L.current;
+    if (!isHome || !homes || !homes.length || !mapReady || !Lf || !map.current) return;
+    const b = Lf.latLngBounds(homes.map((h) => [h.lat, h.lng]));
+    b.extend(OFFICE);
+    map.current.fitBounds(b, { padding: [40, 40], maxZoom: 15 });
+  }, [isHome, homes, mapReady]);
 
   // Pins.
   useEffect(() => {
@@ -151,7 +174,9 @@ const FullMap = () => {
       const lt = lettersOf(p);
       const big = keyOf(p) === sel;
       const mk = Lf.marker([p.lat, p.lng], {
-        icon: Lf.divIcon({ html: pinHtml(COL[colourOf(p, now)], lt, big), className: "", iconSize: [30, 40], iconAnchor: pinAnchor(lt, big) }),
+        icon: isHome
+          ? Lf.divIcon({ html: homeHtml(lt, big), className: "", iconSize: [big ? 32 : 26, big ? 32 : 26], iconAnchor: [big ? 16 : 13, big ? 16 : 13] })
+          : Lf.divIcon({ html: pinHtml(COL[colourOf(p, now)], lt, big), className: "", iconSize: [30, 40], iconAnchor: pinAnchor(lt, big) }),
         zIndexOffset: big ? 900 : lt ? 200 : 0,
         title: `${p.loanNumber} ${p.customerName}`,
       });
@@ -159,17 +184,18 @@ const FullMap = () => {
       return mk;
     });
     cluster.current.addLayers(ms);
-  }, [visible, sel, now, mapReady]);
+  }, [visible, sel, now, mapReady, isHome]);
 
   // Selected loan: fetch its trail + house.
   useEffect(() => {
     setTrail(null);
     if (!selPin) return;
+    if (isHome) { setTrail({ points: [], home: null }); return; }
     let dead = false;
     getMapTrail(selPin.loanModel, selPin.loanId).then((d) => { if (!dead) setTrail(d); }).catch(() => { if (!dead) setTrail({ points: [], home: null }); });
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel, selPin?.lat, selPin?.lng]);
+  }, [sel, selPin?.lat, selPin?.lng, isHome]);
 
   // Draw the trail + house and keep the pin, trail and house clear of the details card.
   useEffect(() => {
@@ -232,7 +258,7 @@ const FullMap = () => {
     const Lf = L.current;
     if (!mapReady || !Lf) return;
     allLayer.current.clearLayers();
-    if (!allTrails) return;
+    if (!allTrails || isHome) return;
     let dead = false;
     getMapTrails().then((d) => {
       if (dead) return;
@@ -244,7 +270,7 @@ const FullMap = () => {
       });
     }).catch(() => {});
     return () => { dead = true; };
-  }, [allTrails, visible, mapReady]);
+  }, [allTrails, visible, mapReady, isHome]);
 
   // "Update all now".
   const waitLeft = ua?.nextAt ? Math.ceil((new Date(ua.nextAt).getTime() - now) / 60000) : 0;
@@ -283,8 +309,8 @@ const FullMap = () => {
 
   const listRows = useMemo(() => {
     const rank = { x: 0, r: 1, a: 2, g: 3 };
-    return [...visible].sort((a, b) => rank[colourOf(a, now)] - rank[colourOf(b, now)] || String(a.loanNumber).localeCompare(String(b.loanNumber), undefined, { numeric: true }));
-  }, [visible, now]);
+    return [...visible].sort((a, b) => (isHome ? 0 : rank[colourOf(a, now)] - rank[colourOf(b, now)]) || String(a.loanNumber).localeCompare(String(b.loanNumber), undefined, { numeric: true }));
+  }, [visible, now, isHome]);
   const matches = q.trim() ? listRows.slice(0, 6) : [];
   const pick = (p) => { setSel(keyOf(p)); };
 
@@ -311,9 +337,11 @@ const FullMap = () => {
               ))}
             </div>
           )}
-          <div style={{ marginTop: 5, color: selPin.uninstalled ? "#dc2626" : c.muted }}>
-            {selPin.uninstalled ? "App uninstalled - last known spot " : "Updated "}{ago(selPin.at, now)} ({whenIST(selPin.at)})
-          </div>
+          {!isHome && (
+            <div style={{ marginTop: 5, color: selPin.uninstalled ? "#dc2626" : c.muted }}>
+              {selPin.uninstalled ? "App uninstalled - last known spot " : "Updated "}{ago(selPin.at, now)} ({whenIST(selPin.at)})
+            </div>
+          )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
           <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: "none", background: "transparent", color: c.muted, fontSize: 16, cursor: "pointer", lineHeight: 1 }}>✕</button>
@@ -329,7 +357,9 @@ const FullMap = () => {
   const cardPos = { TL: { left: 10, top: 10 }, TR: { right: 56, top: 10 }, BL: { left: 10, bottom: 34 }, BR: { right: 56, bottom: 34 } }[corner];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: c.bg }}>
+    // isolation: the map's own layers (Leaflet uses z-index 400-1000) stay INSIDE this box, so the phone side menu
+    // (z-index 100) and anything else the app opens always cover the map completely.
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: c.bg, isolation: "isolate", position: "relative", zIndex: 0 }}>
       <style jsx global>{`
         .sf-pin { position: absolute; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; }
         .sf-L { transform: rotate(45deg); font-family: Arial, Helvetica, sans-serif; font-weight: 700; color: #F59E0B; line-height: 1; letter-spacing: -0.5px;
@@ -343,7 +373,7 @@ const FullMap = () => {
         <div style={{ flex: 1, minWidth: 150 }}>
           <h1 style={{ fontSize: 20, fontWeight: 900, color: c.text, margin: 0 }}>🗺️ Full map</h1>
           <div style={{ fontSize: 11, color: c.muted }}>
-            {loadedAt ? `Loaded ${timeIST(loadedAt)} · ${pins.length} phone${pins.length === 1 ? "" : "s"}` : "Loading…"}
+            {loadedAt ? `Loaded ${timeIST(loadedAt)} · ${pins.length} phone${pins.length === 1 ? "" : "s"}${homes ? ` · ${homes.length} home${homes.length === 1 ? "" : "s"}` : ""}` : "Loading…"}
           </div>
         </div>
         <button type="button" onClick={updateAll}
@@ -365,7 +395,7 @@ const FullMap = () => {
             {matches.map((p) => (
               <button key={keyOf(p)} type="button" onClick={() => { pick(p); setQ(""); }}
                 style={{ display: "flex", width: "100%", gap: 8, alignItems: "center", padding: "8px 10px", border: "none", borderBottom: `1px solid ${c.border}`, background: "transparent", color: c.text, fontSize: 12, textAlign: "left", cursor: "pointer" }}>
-                <span style={{ width: 10, height: 10, borderRadius: 999, background: COL[colourOf(p, now)], flex: "none" }} />
+                <span style={{ width: 10, height: 10, borderRadius: 999, background: isHome ? "#E1F5EE" : COL[colourOf(p, now)], border: isHome ? "2px solid #0F6E56" : "none", boxSizing: "border-box", flex: "none" }} />
                 <span style={{ flex: 1 }}><b>{p.loanNumber}</b> · {p.customerName}{p.vehicleNumber ? <i style={{ color: c.muted }}> ({p.vehicleNumber})</i> : null}</span>
                 {lettersOf(p) && <b className="sf-L" style={{ transform: "none", fontSize: 13 }}>{lettersOf(p)}</b>}
               </button>
@@ -373,8 +403,8 @@ const FullMap = () => {
           </div>
         )}
         <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
-          {FILTERS.map(([k, l]) => <button key={k} type="button" style={chip(filter === k)} onClick={() => setFilter(k)}>{l}</button>)}
-          {wide && <button type="button" style={chip(allTrails)} onClick={() => setAllTrails((v) => !v)}>Trails: all (faint)</button>}
+          {FILTERS.map(([k, l]) => <button key={k} type="button" style={chip(filter === k)} onClick={() => { setSel(null); setFilter(k); }}>{l}</button>)}
+          {wide && !isHome && <button type="button" style={chip(allTrails)} onClick={() => setAllTrails((v) => !v)}>Trails: all (faint)</button>}
         </div>
         {err && <div style={{ color: "#dc2626", fontSize: 12, marginTop: 6 }}>{err}</div>}
       </div>
@@ -383,14 +413,14 @@ const FullMap = () => {
       <div style={{ flex: 1, minHeight: 0, display: "flex", borderTop: `1px solid ${c.border}` }}>
         {wide && (
           <div style={{ width: 230, flex: "none", overflowY: "auto", borderRight: `1px solid ${c.border}`, background: c.card }}>
-            {listRows.length === 0 && <div style={{ padding: 12, fontSize: 12, color: c.muted }}>{loadedAt ? "No phones here." : "Loading…"}</div>}
+            {listRows.length === 0 && <div style={{ padding: 12, fontSize: 12, color: c.muted }}>{isHome ? (homes ? "No saved homes here." : "Loading homes…") : loadedAt ? "No phones here." : "Loading…"}</div>}
             {listRows.map((p) => (
               <button key={keyOf(p)} type="button" onClick={() => pick(p)}
                 style={{ display: "flex", width: "100%", gap: 8, alignItems: "center", padding: "8px 10px", border: "none", borderBottom: `1px solid ${c.border}`, background: keyOf(p) === sel ? c.hover : "transparent", color: c.text, fontSize: 12, textAlign: "left", cursor: "pointer" }}>
-                <span style={{ width: 10, height: 10, borderRadius: 999, background: COL[colourOf(p, now)], flex: "none" }} />
+                <span style={{ width: 10, height: 10, borderRadius: 999, background: isHome ? "#E1F5EE" : COL[colourOf(p, now)], border: isHome ? "2px solid #0F6E56" : "none", boxSizing: "border-box", flex: "none" }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b>{p.loanNumber}</b> · {p.customerName}
-                  <span style={{ display: "block", fontSize: 11, color: c.muted }}>{p.uninstalled ? "Uninstalled · " : ""}{ago(p.at, now)}</span>
+                  <span style={{ display: "block", fontSize: 11, color: c.muted }}>{isHome ? (p.vehicleNumber ? <i>{p.vehicleNumber}</i> : "Home") : <>{p.uninstalled ? "Uninstalled · " : ""}{ago(p.at, now)}</>}</span>
                 </span>
                 {lettersOf(p) && <b className="sf-L" style={{ transform: "none", fontSize: 13 }}>{lettersOf(p)}</b>}
               </button>
@@ -401,9 +431,11 @@ const FullMap = () => {
           <div ref={boxRef} style={{ position: "absolute", inset: 0, zIndex: 0 }} />
           {/* Legend */}
           <div style={{ position: "absolute", left: 8, bottom: wide ? 8 : selPin ? "auto" : 8, top: !wide && selPin ? 8 : "auto", zIndex: 1000, background: "rgba(255,255,255,0.92)", borderRadius: 8, padding: "4px 8px", fontSize: 10, color: "#334155", display: "flex", gap: 8, flexWrap: "wrap", maxWidth: "calc(100% - 70px)", alignItems: "center" }}>
-            {[["g", wide ? "under 1 h" : "1 h"], ["a", "1-24 h"], ["r", "1 day+"], ["x", "uninstalled"]].map(([k, l]) => (
-              <span key={k} style={{ display: "flex", alignItems: "center", gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: 999, background: COL[k] }} />{l}</span>
-            ))}
+            {isHome
+              ? <span style={{ display: "flex", alignItems: "center", gap: 3 }}><span style={{ width: 10, height: 10, borderRadius: 999, background: "#E1F5EE", border: "2px solid #0F6E56", boxSizing: "border-box" }} />customer home</span>
+              : [["g", wide ? "under 1 h" : "1 h"], ["a", "1-24 h"], ["r", "1 day+"], ["x", "uninstalled"]].map(([k, l]) => (
+                <span key={k} style={{ display: "flex", alignItems: "center", gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: 999, background: COL[k] }} />{l}</span>
+              ))}
             <span><b className="sf-L" style={{ transform: "none", fontSize: 12 }}>F</b> for seizing</span>
             <span><b className="sf-L" style={{ transform: "none", fontSize: 12 }}>W</b> watched</span>
           </div>

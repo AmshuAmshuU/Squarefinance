@@ -18,3 +18,4 @@ export const getMapData = async (since) => (await apiHandler(`/api/customer-app/
 export const getMapTrail = async (loanModel, loanId) => (await apiHandler(`/api/customer-app/map/trail/${loanModel}/${loanId}`, { method: "GET", silent: true })).data;
 export const getMapTrails = async () => (await apiHandler("/api/customer-app/map/trails", { method: "GET", silent: true })).data;
 export const requestUpdateAll = async () => (await apiHandler("/api/customer-app/map/update-all", { method: "POST", silent: true })).data;
+export const getMapHomes = async () => (await apiHandler("/api/customer-app/map/homes", { method: "GET", silent: true })).data;
