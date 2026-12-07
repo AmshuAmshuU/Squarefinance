@@ -106,13 +106,12 @@ const PhoneHealthPage = () => {
                     <div style={{ fontSize: 14, fontWeight: 900, color: c.text }}>
                       {r.loanNumber} · {r.customerName}
                       {r.vehicleNumber && <span style={{ fontStyle: "italic" }}> ({r.vehicleNumber})</span>}
-                      {r.battery != null && <span style={{ fontWeight: 700, color: c.muted }}> · Battery {r.battery}%</span>}
                       {r.watched && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 900, color: "#fff", background: "#b91c1c", borderRadius: 6, padding: "2px 6px" }}>WATCHED</span>}
                     </div>
                     <div style={{ fontSize: 11, fontWeight: 900, color: st.color, whiteSpace: "nowrap" }}>{st.label}</div>
                   </div>
                   <div style={{ fontSize: 11, color: c.muted, marginTop: 3 }}>
-                    Last report {ago(r.lastReportAt)}{r.lastReportAt ? ` (${whenIST(r.lastReportAt)})` : ""}
+                    Last report {ago(r.lastReportAt)}{r.lastReportAt ? ` (${whenIST(r.lastReportAt)})` : ""}{r.battery != null ? ` · battery ${r.battery}%` : ""}
                   </div>
                   {r.watched && r.watchReason && <div style={{ fontSize: 11, color: "#b91c1c", marginTop: 2 }}>Watching: {r.watchReason}</div>}
                 </Link>
