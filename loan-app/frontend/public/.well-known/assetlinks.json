@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.squarefinance.customer",
+      "sha256_cert_fingerprints": [
+        "88:9D:7E:E9:6D:82:1F:98:07:5C:1C:4F:82:9B:18:CF:53:15:DE:27:D6:DC:E6:81:71:ED:46:55:D5:AA:19:25"
+      ]
+    }
+  }
+]
