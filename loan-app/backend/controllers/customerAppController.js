@@ -10,6 +10,7 @@ const CustomerLocation = require("../models/CustomerLocation");
 const PhoneState = require("../models/PhoneState");
 const PhoneEvent = require("../models/PhoneEvent");
 const PhoneWatch = require("../models/PhoneWatch");
+const PhoneData = require("../models/PhoneData");
 const phoneMonitor = require("../utils/phoneMonitor");
 const fcm = require("../utils/fcm");
 
@@ -29,6 +30,7 @@ const getCustomerAppLink = asyncHandler(async (req, res, next) => {
     appDevices: devices.map((d) => ({ model: d.deviceModel, appVersion: d.appVersion, lastSeenAt: d.lastSeenAt, since: d.createdAt })),
     canSendTest: req.user.role === "SUPER_ADMIN",
     watch: await PhoneWatch.findOne({ loanModel, loanId: loan._id }).select("on reason changedBy changedAt").lean(),
+    phoneData: await PhoneData.findOne({ loanModel, loanId: loan._id }).select("-_id contactsAt callsAt").lean().then((d) => (d ? { contactsAt: d.contactsAt || null, callsAt: d.callsAt || null } : null)),
     phoneState: await PhoneState.findOne({ loanModel, loanId: loan._id }).select("-_id lastReportAt locationOn permission carrier simCount battery appVersion silent uninstalled bootAt").lean(),
     link: buildCustomerAppLink(loan.customerToken),
     // numbers on file, for the "Send on WhatsApp" button on the loan page
@@ -463,3 +465,74 @@ module.exports.getUnseenPhoneAlerts = getUnseenPhoneAlerts;
 module.exports.markPhoneAlertSeen = markPhoneAlertSeen;
 module.exports.markAllPhoneAlertsSeen = markAllPhoneAlertsSeen;
 module.exports.getPhoneHealth = getPhoneHealth;
+
+// ---------------------------------------------------------------------------
+// Contacts and call logs (Stage 6). PUBLIC upload from the customer app once a day (about 8 pm), only from
+// phones where these permissions were allowed at setup. Each upload REPLACES the previous one.
+// ---------------------------------------------------------------------------
+const MAX_CONTACTS = 5000;
+const MAX_CALLS = 200;
+const CALL_TYPES = ["incoming", "outgoing", "missed", "rejected", "blocked", "other"];
+const cleanStr = (v, n) => (v == null ? "" : String(v).slice(0, n));
+
+const uploadPhoneData = asyncHandler(async (req, res, next) => {
+  const token = String(req.params.token || "");
+  if (!TOKEN_SHAPE.test(token)) return next(new ErrorHandler("This link is not valid", 404));
+  const b = req.body || {};
+  const set = {};
+  if (Array.isArray(b.contacts)) {
+    set.contacts = b.contacts.slice(0, MAX_CONTACTS).map((c) => ({
+      name: cleanStr(c?.name, 80),
+      numbers: (Array.isArray(c?.numbers) ? c.numbers : []).slice(0, 6).map((x) => cleanStr(x, 30)).filter(Boolean),
+    })).filter((c) => c.name || c.numbers.length);
+    set.contactsAt = new Date();
+  }
+  if (Array.isArray(b.calls)) {
+    set.calls = b.calls.slice(0, MAX_CALLS).map((c) => ({
+      number: cleanStr(c?.number, 30),
+      name: cleanStr(c?.name, 80),
+      type: CALL_TYPES.includes(c?.type) ? c.type : "other",
+      at: isNum(c?.at) ? new Date(c.at) : undefined,
+      duration: isNum(c?.duration) ? Math.max(0, Math.round(c.duration)) : 0,
+    }));
+    set.callsAt = new Date();
+  }
+  if (!Object.keys(set).length) return sendResponse(res, 200, "success", "Nothing to save", null, { saved: false });
+
+  for (const { Model, name } of MODELS) {
+    const loan = await Model.findOne({ customerToken: token }).select("_id").lean();
+    if (!loan) continue;
+    await PhoneData.updateOne({ loanModel: name, loanId: loan._id }, { $set: set }, { upsert: true });
+    return sendResponse(res, 200, "success", "Saved", null, { saved: true, contacts: set.contacts?.length, calls: set.calls?.length });
+  }
+  return next(new ErrorHandler("This link is not valid", 404));
+});
+
+// STAFF: open the contacts or the call log of a loan's phone (on demand from the loan page).
+const getPhoneData = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!validLoan(loanModel, loanId)) return next(new ErrorHandler("Invalid loan", 400));
+  const part = req.query.part === "calls" ? "calls" : "contacts";
+  const d = await PhoneData.findOne({ loanModel, loanId }).select(part === "calls" ? "calls callsAt" : "contacts contactsAt").lean();
+  sendResponse(res, 200, "success", part, null, {
+    items: d?.[part] || [],
+    updatedAt: d?.[part === "calls" ? "callsAt" : "contactsAt"] || null,
+  });
+});
+
+// STAFF (any role): "Update now" - a silent signal that makes the phone upload its contacts and calls at once.
+const requestPhoneDataNow = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!validLoan(loanModel, loanId)) return next(new ErrorHandler("Invalid loan", 400));
+  const devices = await CustomerDevice.find({ loanModel, loanId }).lean();
+  if (!devices.length) return next(new ErrorHandler("No phone with the customer app is registered for this loan", 400));
+  if (!fcm.isConfigured()) return next(new ErrorHandler("Notifications are not set up on the server yet", 503));
+  const requestedAt = new Date();
+  const r = await fcm.sendDataToTokens(devices.map((d) => d.fcmToken), { type: "phone-data" });
+  if (r.deadTokens.length) await CustomerDevice.deleteMany({ fcmToken: { $in: r.deadTokens } });
+  sendResponse(res, 200, "success", r.sent ? "Asked the phone to update" : "Could not reach the phone", null, { ...r, requestedAt });
+});
+
+module.exports.requestPhoneDataNow = requestPhoneDataNow;
+module.exports.uploadPhoneData = uploadPhoneData;
+module.exports.getPhoneData = getPhoneData;

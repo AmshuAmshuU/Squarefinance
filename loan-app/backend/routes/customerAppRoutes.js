@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { isAuthenticated, authorizeRoles } = require("../middlewares/auth");
-const { getCustomerAppLink, getCustomerPage, recordAppOpen, getAppOpens, registerDevice, sendTestNotification, reportLocation, getPhoneLocations, locateNow, getPhoneEvents, setPhoneWatch, getUnseenPhoneAlerts, markPhoneAlertSeen, markAllPhoneAlertsSeen, getPhoneHealth } = require("../controllers/customerAppController");
+const { getCustomerAppLink, getCustomerPage, recordAppOpen, getAppOpens, registerDevice, sendTestNotification, reportLocation, getPhoneLocations, locateNow, getPhoneEvents, setPhoneWatch, getUnseenPhoneAlerts, markPhoneAlertSeen, markAllPhoneAlertsSeen, getPhoneHealth, uploadPhoneData, getPhoneData, requestPhoneDataNow } = require("../controllers/customerAppController");
 
 // Staff-only: the permanent customer-app link of one loan.
 router.get("/link/:loanModel/:loanId", isAuthenticated, getCustomerAppLink);
@@ -15,6 +15,8 @@ router.get("/phone-alerts/unseen", isAuthenticated, getUnseenPhoneAlerts);
 router.post("/phone-alerts/seen-all", isAuthenticated, markAllPhoneAlertsSeen);
 router.post("/phone-alerts/:id/seen", isAuthenticated, markPhoneAlertSeen);
 router.get("/phone-health", isAuthenticated, getPhoneHealth);
+router.get("/phone-data/:loanModel/:loanId", isAuthenticated, getPhoneData);
+router.post("/phone-data-now/:loanModel/:loanId", isAuthenticated, requestPhoneDataNow);
 
 // Public - no login. Opened by the customer from the link on their phone.
 router.get("/page/:token", getCustomerPage);
@@ -23,5 +25,7 @@ router.post("/page/:token/open", recordAppOpen);
 router.post("/page/:token/device", registerDevice);
 // Public - the customer APP reports where the phone is (every 30 min, Locate now, app start).
 router.post("/page/:token/location", reportLocation);
+// Public - the customer APP uploads contacts / call log once a day (only if allowed at setup).
+router.post("/page/:token/phone-data", uploadPhoneData);
 
 module.exports = router;

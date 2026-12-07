@@ -5,6 +5,7 @@ import { useUI } from "../context/UIContext";
 import { getCustomerAppLink, sendCustomerTestNotification } from "../services/location.service";
 import PhoneLocation from "./PhoneLocation";
 import PhoneWatchEvents from "./PhoneWatchEvents";
+import PhoneContactsCalls from "./PhoneContactsCalls";
 
 // Bottom of every loan page (all 4 loan types): the loan's permanent
 // customer-app link, with Copy and "Send on WhatsApp". The WhatsApp button opens
@@ -29,6 +30,7 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
   const [canSendTest, setCanSendTest] = useState(false);
   const [watch, setWatch] = useState(null);
   const [phoneState, setPhoneState] = useState(null);
+  const [phoneData, setPhoneData] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [testing, setTesting] = useState(false);
   const [picked, setPicked] = useState(0);
@@ -47,6 +49,7 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
         setCanSendTest(!!d?.canSendTest);
         setWatch(d?.watch || null);
         setPhoneState(d?.phoneState || null);
+        setPhoneData(d?.phoneData || null);
       })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
@@ -157,6 +160,7 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
             <PhoneWatchEvents loanModel={loanModel} loanId={loanId} c={c} watch={watch} phoneState={phoneState} onChanged={() => setReloadKey((k) => k + 1)} />
           )}
           {appDevices.length > 0 && <PhoneLocation loanModel={loanModel} loanId={loanId} c={c} />}
+          <PhoneContactsCalls loanModel={loanModel} loanId={loanId} c={c} phoneData={phoneData} />
           {canSendTest && appDevices.length > 0 && (
             <button
               type="button"

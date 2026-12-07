@@ -185,6 +185,8 @@ app.get("/api/seed-admin", async (req, res) => {
 });
 
 app.use(cookieParser());
+// The customer app's daily contacts/call-log upload can be larger than the normal 100 KB limit.
+app.use("/api/customer-app/page", express.json({ limit: "3mb" }));
 app.use(express.json());
 
 // Routes
