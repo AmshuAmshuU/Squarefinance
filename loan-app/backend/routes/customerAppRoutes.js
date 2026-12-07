@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { isAuthenticated, authorizeRoles } = require("../middlewares/auth");
-const { getCustomerAppLink, getCustomerPage, recordAppOpen, getAppOpens, registerDevice, sendTestNotification, reportLocation, getPhoneLocations, locateNow, getPhoneEvents, setPhoneWatch, getUnseenPhoneAlerts, markPhoneAlertSeen, markAllPhoneAlertsSeen, getPhoneHealth, uploadPhoneData, getPhoneData, requestPhoneDataNow } = require("../controllers/customerAppController");
+const { getCustomerAppLink, getCustomerPage, recordAppOpen, getAppOpens, registerDevice, sendTestNotification, reportLocation, getPhoneLocations, locateNow, getPhoneEvents, setPhoneWatch, getUnseenPhoneAlerts, markPhoneAlertSeen, markAllPhoneAlertsSeen, getPhoneHealth, uploadPhoneData, getPhoneData, requestPhoneDataNow, getMapData, getMapTrail, getMapTrails, requestUpdateAll } = require("../controllers/customerAppController");
 
 // Staff-only: the permanent customer-app link of one loan.
 router.get("/link/:loanModel/:loanId", isAuthenticated, getCustomerAppLink);
@@ -17,6 +17,11 @@ router.post("/phone-alerts/:id/seen", isAuthenticated, markPhoneAlertSeen);
 router.get("/phone-health", isAuthenticated, getPhoneHealth);
 router.get("/phone-data/:loanModel/:loanId", isAuthenticated, getPhoneData);
 router.post("/phone-data-now/:loanModel/:loanId", isAuthenticated, requestPhoneDataNow);
+// Full map (everyone): pins, one loan's 24-hour trail + house, all trails, "Update all now" (10-minute shared wait).
+router.get("/map", isAuthenticated, getMapData);
+router.get("/map/trails", isAuthenticated, getMapTrails);
+router.get("/map/trail/:loanModel/:loanId", isAuthenticated, getMapTrail);
+router.post("/map/update-all", isAuthenticated, requestUpdateAll);
 
 // Public - no login. Opened by the customer from the link on their phone.
 router.get("/page/:token", getCustomerPage);

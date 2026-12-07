@@ -12,3 +12,9 @@ export const getPhoneHealth = async () => (await apiHandler("/api/customer-app/p
 export const getPhoneData = async (loanModel, loanId, part) => (await apiHandler(`/api/customer-app/phone-data/${loanModel}/${loanId}?part=${part}`)).data;
 // "Update now": asks the phone to upload its contacts and call log straight away.
 export const requestPhoneDataNow = async (loanModel, loanId) => apiHandler(`/api/customer-app/phone-data-now/${loanModel}/${loanId}`, { method: "POST" });
+// Full map: all pins / only positions that arrived since a time, one loan's 24-hour trail + house, every trail,
+// and "Update all now" (shared 10-minute wait on the server).
+export const getMapData = async (since) => (await apiHandler(`/api/customer-app/map${since ? `?since=${encodeURIComponent(since)}` : ""}`, { method: "GET", silent: !!since })).data;
+export const getMapTrail = async (loanModel, loanId) => (await apiHandler(`/api/customer-app/map/trail/${loanModel}/${loanId}`, { method: "GET", silent: true })).data;
+export const getMapTrails = async () => (await apiHandler("/api/customer-app/map/trails", { method: "GET", silent: true })).data;
+export const requestUpdateAll = async () => (await apiHandler("/api/customer-app/map/update-all", { method: "POST", silent: true })).data;

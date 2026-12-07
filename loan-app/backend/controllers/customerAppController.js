@@ -536,3 +536,157 @@ const requestPhoneDataNow = asyncHandler(async (req, res, next) => {
 module.exports.requestPhoneDataNow = requestPhoneDataNow;
 module.exports.uploadPhoneData = uploadPhoneData;
 module.exports.getPhoneData = getPhoneData;
+
+// ---------------------------------------------------------------------------
+// STAFF (everyone): the "Full map" (Stage 7). The latest position of every customer-app phone whose loan is Active or
+// For Seizing (Seized and Closed loans are left out), the last 24 hours' trail + house of one loan, and
+// "Update all now" (a Locate-now to every such phone at once, at most once every 10 minutes for the whole office).
+// Read-only except the shared cooldown row; nothing here changes how phones report or how other screens work.
+// ---------------------------------------------------------------------------
+const MapUpdateLock = require("../models/MapUpdateLock");
+const { houseCoords } = require("../utils/houseCoords");
+const MAP_STATUSES = ["Active", "For Seizing"];
+const UPDATE_ALL_WAIT_MS = 10 * 60 * 1000;
+const FRESH_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// When the phone actually got the position (the app sends the fix time); never later than when it arrived.
+const posTime = (l) => {
+  const r = new Date(l.receivedAt);
+  const f = l.fixAt ? new Date(l.fixAt) : null;
+  return f && !isNaN(f) && f <= r ? f : r;
+};
+const round5 = (v) => Math.round(v * 1e5) / 1e5;
+
+// Every loan with the customer app (a registered phone or a phone record) that is Active / For Seizing.
+async function mapLoans() {
+  const [devices, states, watches] = await Promise.all([
+    CustomerDevice.find({}).select("loanModel loanId").lean(),
+    PhoneState.find({}).select("loanModel loanId uninstalled").lean(),
+    PhoneWatch.find({ on: true }).select("loanModel loanId").lean(),
+  ]);
+  const key = (m, id) => `${m}:${id}`;
+  const ids = new Map(); // model -> Set of ids
+  for (const d of [...devices, ...states]) {
+    if (!ids.has(d.loanModel)) ids.set(d.loanModel, new Set());
+    ids.get(d.loanModel).add(String(d.loanId));
+  }
+  const stateBy = new Map(states.map((s) => [key(s.loanModel, s.loanId), s]));
+  const watched = new Set(watches.map((w) => key(w.loanModel, w.loanId)));
+  const rows = [];
+  for (const { Model, name } of MODELS) {
+    const list = ids.get(name);
+    if (!list || !list.size) continue;
+    const loans = await Model.find({ _id: { $in: [...list] }, status: { $in: MAP_STATUSES } })
+      .select("loanNumber customerName vehicleNumber status mobileNumbers").lean();
+    for (const l of loans) {
+      const k = key(name, l._id);
+      rows.push({
+        loanModel: name, loanId: l._id, loanNumber: l.loanNumber, customerName: l.customerName,
+        vehicleNumber: name === "Loan" ? l.vehicleNumber || null : null, status: l.status,
+        mobileNumbers: (l.mobileNumbers || []).filter(Boolean).slice(0, 3),
+        watched: watched.has(k), uninstalled: !!stateBy.get(k)?.uninstalled,
+      });
+    }
+  }
+  return rows;
+}
+
+const updateAllInfo = async () => {
+  const lock = await MapUpdateLock.findById("updateAll").lean();
+  const nextAt = lock?.at ? new Date(new Date(lock.at).getTime() + UPDATE_ALL_WAIT_MS) : null;
+  return { lastAt: lock?.at || null, lastBy: lock?.by || null, nextAt: nextAt && nextAt > new Date() ? nextAt : null, waitMinutes: UPDATE_ALL_WAIT_MS / 60000 };
+};
+
+// GET /map            -> all pins (latest position of each phone)
+// GET /map?since=ISO  -> only positions that arrived after "since" (cheap check while "Update all now" runs)
+const getMapData = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const since = req.query.since ? new Date(req.query.since) : null;
+  if (since && !isNaN(since)) {
+    const locs = await CustomerLocation.find({ receivedAt: { $gt: since }, lat: { $exists: true } })
+      .sort({ receivedAt: 1 }).limit(2000).select("loanModel loanId lat lng fixAt receivedAt").lean();
+    const latest = new Map();
+    for (const l of locs) latest.set(`${l.loanModel}:${l.loanId}`, { loanModel: l.loanModel, loanId: l.loanId, lat: l.lat, lng: l.lng, at: posTime(l) });
+    return sendResponse(res, 200, "success", "New positions", null, { positions: [...latest.values()], serverTime: now });
+  }
+  const rows = await mapLoans();
+  const pins = [];
+  for (let i = 0; i < rows.length; i += 20) {
+    const part = rows.slice(i, i + 20);
+    const found = await Promise.all(part.map((r) =>
+      CustomerLocation.findOne({ loanModel: r.loanModel, loanId: r.loanId, lat: { $exists: true } })
+        .sort({ receivedAt: -1 }).select("lat lng fixAt receivedAt").lean()));
+    part.forEach((r, j) => { if (found[j]) pins.push({ ...r, lat: found[j].lat, lng: found[j].lng, at: posTime(found[j]) }); });
+  }
+  sendResponse(res, 200, "success", "Full map", null, { pins, updateAll: await updateAllInfo(), serverTime: now });
+});
+
+// GET /map/trail/:loanModel/:loanId -> the last 24 hours of positions (oldest first) + the house, if saved.
+const getMapTrail = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!validLoan(loanModel, loanId)) return next(new ErrorHandler("Invalid loan", 400));
+  const entry = MODELS.find((m) => m.name === loanModel);
+  const [pts, loan] = await Promise.all([
+    CustomerLocation.find({ loanModel, loanId, lat: { $exists: true }, receivedAt: { $gte: new Date(Date.now() - DAY_MS) } })
+      .sort({ receivedAt: 1 }).limit(150).select("lat lng fixAt receivedAt").lean(),
+    entry.Model.findById(loanId).select("houseLocation").lean(),
+  ]);
+  const home = loan?.houseLocation?.link ? await houseCoords(loan.houseLocation.link) : null;
+  sendResponse(res, 200, "success", "Trail", null, { points: pts.map((p) => ({ lat: p.lat, lng: p.lng, at: posTime(p) })), home });
+});
+
+// GET /map/trails -> faint trails of every phone (last 24 hours), only when someone switches "Trails: all" on.
+const getMapTrails = asyncHandler(async (req, res) => {
+  const pts = await CustomerLocation.find({ receivedAt: { $gte: new Date(Date.now() - DAY_MS) }, lat: { $exists: true } })
+    .sort({ receivedAt: 1 }).limit(20000).select("loanModel loanId lat lng").lean();
+  const trails = {};
+  for (const p of pts) {
+    const k = `${p.loanModel}:${p.loanId}`;
+    if (!trails[k]) trails[k] = [];
+    trails[k].push([round5(p.lat), round5(p.lng)]);
+  }
+  sendResponse(res, 200, "success", "Trails", null, { trails });
+});
+
+// POST /map/update-all -> wake every map phone once (like Locate now). Shared 10-minute wait for the whole office;
+// phones that reported in the last 5 minutes and uninstalled apps are skipped.
+const requestUpdateAll = asyncHandler(async (req, res, next) => {
+  if (!fcm.isConfigured()) return next(new ErrorHandler("Notifications are not set up on the server yet", 503));
+  const now = new Date();
+  const by = req.user?.name || "Someone";
+  let lock = await MapUpdateLock.findOneAndUpdate({ _id: "updateAll", at: { $lte: new Date(now.getTime() - UPDATE_ALL_WAIT_MS) } }, { $set: { at: now, by } }, { new: true }).lean();
+  if (!lock) {
+    try {
+      lock = (await MapUpdateLock.create({ _id: "updateAll", at: now, by })).toObject();
+    } catch (e) {
+      if (e.code !== 11000) throw e;
+      const info = await updateAllInfo();
+      const t = (d) => new Date(d).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+      return next(new ErrorHandler(`Update all was used at ${t(info.lastAt)} by ${info.lastBy}. It can be used again from ${t(info.nextAt || now)}.`, 429));
+    }
+  }
+  const rows = (await mapLoans()).filter((r) => !r.uninstalled);
+  const fresh = new Set((await CustomerLocation.distinct("loanId", { receivedAt: { $gt: new Date(now.getTime() - FRESH_MS) }, lat: { $exists: true } })).map(String));
+  const target = rows.filter((r) => !fresh.has(String(r.loanId)));
+  const devices = target.length ? await CustomerDevice.find({ loanId: { $in: target.map((r) => r.loanId) } }).select("fcmToken").lean() : [];
+  const tokens = devices.map((d) => d.fcmToken);
+  const requestId = require("crypto").randomBytes(8).toString("hex");
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < tokens.length; i += 500) {
+    const r = await fcm.sendDataToTokens(tokens.slice(i, i + 500), { type: "locate", requestId });
+    sent += r.sent;
+    failed += r.failed;
+    if (r.deadTokens.length) await CustomerDevice.deleteMany({ fcmToken: { $in: r.deadTokens } });
+  }
+  await MapUpdateLock.updateOne({ _id: "updateAll" }, { $set: { asked: target.length, skipped: rows.length - target.length } });
+  console.log(`[Update all] ${by}: ${target.length} loan(s) asked (${sent} phone(s) reached, ${failed} failed), ${rows.length - target.length} skipped as fresh`);
+  sendResponse(res, 200, "success", target.length ? `Asked ${target.length} phone${target.length === 1 ? "" : "s"} for their location` : "All phones reported in the last 5 minutes", null, {
+    asked: target.length, reached: sent, skippedFresh: rows.length - target.length, requestedAt: now, updateAll: await updateAllInfo(),
+  });
+});
+
+module.exports.getMapData = getMapData;
+module.exports.getMapTrail = getMapTrail;
+module.exports.getMapTrails = getMapTrails;
+module.exports.requestUpdateAll = requestUpdateAll;
