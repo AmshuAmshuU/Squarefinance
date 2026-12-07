@@ -59,7 +59,6 @@ const PhoneWatchEvents = ({ loanModel, loanId, c, watch, phoneState, onChanged }
         <div>
           <span style={{ color: c.label }}>Phone status: </span>
           <span style={{ color: st[1], fontWeight: 700 }}>{st[0]}</span>
-          {phoneState?.carrier ? <span style={{ color: c.label }}> · SIM {phoneState.carrier}</span> : null}
         </div>
       )}
       {watched && (
