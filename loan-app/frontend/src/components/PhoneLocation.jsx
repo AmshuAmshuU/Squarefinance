@@ -35,7 +35,7 @@ const PhoneLocation = ({ loanModel, loanId, c }) => {
   const load = useCallback(async () => {
     try {
       const d = await getPhoneLocations(loanModel, loanId, { limit: 48 });
-      setItems(d?.items || []);
+      setItems((d?.items || []).filter((r) => r.lat != null));
     } catch {
       /* card still works without it */
     } finally {

@@ -4,6 +4,7 @@ import { useToast } from "../context/ToastContext";
 import { useUI } from "../context/UIContext";
 import { getCustomerAppLink, sendCustomerTestNotification } from "../services/location.service";
 import PhoneLocation from "./PhoneLocation";
+import PhoneWatchEvents from "./PhoneWatchEvents";
 
 // Bottom of every loan page (all 4 loan types): the loan's permanent
 // customer-app link, with Copy and "Send on WhatsApp". The WhatsApp button opens
@@ -26,6 +27,9 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
   const [lastOpen, setLastOpen] = useState(null);
   const [appDevices, setAppDevices] = useState([]);
   const [canSendTest, setCanSendTest] = useState(false);
+  const [watch, setWatch] = useState(null);
+  const [phoneState, setPhoneState] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [testing, setTesting] = useState(false);
   const [picked, setPicked] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -41,10 +45,12 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
         setLastOpen(d?.lastOpen || null);
         setAppDevices(d?.appDevices || []);
         setCanSendTest(!!d?.canSendTest);
+        setWatch(d?.watch || null);
+        setPhoneState(d?.phoneState || null);
       })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
-  }, [loanModel, loanId]);
+  }, [loanModel, loanId, reloadKey]);
 
   const copy = async () => {
     if (!link) return;
@@ -147,6 +153,9 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
               ? <span style={{ color: "#059669" }}>Yes{appDevices.length > 1 ? ` (${appDevices.length} phones)` : ""}{appDevices[0]?.model ? ` - ${appDevices[0].model}` : ""}</span>
               : "No"}
           </div>
+          {(appDevices.length > 0 || phoneState) && (
+            <PhoneWatchEvents loanModel={loanModel} loanId={loanId} c={c} watch={watch} phoneState={phoneState} onChanged={() => setReloadKey((k) => k + 1)} />
+          )}
           {appDevices.length > 0 && <PhoneLocation loanModel={loanModel} loanId={loanId} c={c} />}
           {canSendTest && appDevices.length > 0 && (
             <button

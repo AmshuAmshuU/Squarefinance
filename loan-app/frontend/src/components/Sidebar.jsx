@@ -8,6 +8,7 @@ import Logo from "./Logo";
 import { useUI } from "../context/UIContext";
 import { getPendingApprovals } from "../services/approvalService";
 import { useLocationAlerts } from "../context/LocationAlertContext";
+import { usePhoneAlerts } from "../context/PhoneAlertContext";
 
 const navItems = [
   { name: "Dashboard", href: "/admin/dashboard", icon: "📊" },
@@ -18,6 +19,7 @@ const navItems = [
     roles: ["SUPER_ADMIN"],
   },
   { name: "Location Updates", href: "/admin/location-updates", icon: "📍" },
+  { name: "Phone Health", href: "/admin/phone-health", icon: "📱" },
   //{ name: "Customers", href: "/admin/customers", icon: "👤" },
   { name: "To-Do List", href: "/admin/todo", icon: "📋" },
   { name: "Collections", href: "/admin/collections", icon: "🏦" },
@@ -74,6 +76,7 @@ const Sidebar = () => {
   const [expandedMenus, setExpandedMenus] = useState({});
   const [pendingCount, setPendingCount] = useState(0);
   const { count: locationUnseen } = useLocationAlerts();
+  const { count: phoneUnseen } = usePhoneAlerts();
 
   useEffect(() => {
     let interval;
@@ -327,6 +330,11 @@ const Sidebar = () => {
                       {locationUnseen}
                     </span>
                   )}
+                  {item.name === "Phone Health" && phoneUnseen > 0 && (
+                    <span className="ml-auto bg-red-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full animate-pulse">
+                      {phoneUnseen}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -469,6 +477,11 @@ const Sidebar = () => {
                     {item.name === "Location Updates" && locationUnseen > 0 && (
                       <span className="ml-auto bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">
                         {locationUnseen}
+                      </span>
+                    )}
+                    {item.name === "Phone Health" && phoneUnseen > 0 && (
+                      <span className="ml-auto bg-red-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">
+                        {phoneUnseen}
                       </span>
                     )}
                   </Link>

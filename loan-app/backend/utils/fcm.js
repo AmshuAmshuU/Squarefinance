@@ -52,14 +52,14 @@ async function sendToTokens(tokens, { title, body, data = {} }) {
 
 // A SILENT data message (no notification shown) - used for "Locate now": it wakes the app on the phone even
 // when it is closed, and the app reports its location. High priority so it is delivered at once.
-async function sendDataToTokens(tokens, data) {
+async function sendDataToTokens(tokens, data, { priority = "high" } = {}) {
   const m = getMessaging();
   if (!m) throw new Error(initError || "Notifications are not set up on the server");
   if (!tokens.length) return { sent: 0, failed: 0, deadTokens: [] };
   const res = await m.sendEachForMulticast({
     tokens,
     data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
-    android: { priority: "high", ttl: 120 * 1000 },
+    android: { priority, ttl: 120 * 1000 },
   });
   const deadTokens = [];
   res.responses.forEach((r, i) => {

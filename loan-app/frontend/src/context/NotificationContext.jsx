@@ -162,6 +162,12 @@ export const NotificationProvider = ({ children }) => {
           window.dispatchEvent(new CustomEvent("location-updated", { detail: payload }));
         });
 
+        // A customer-app phone event that alerts everyone (watched phone / app uninstalled) - PhoneAlertContext
+        // re-checks on this window event.
+        socket.on("phone_alert", (payload) => {
+          window.dispatchEvent(new CustomEvent("phone-alert", { detail: payload }));
+        });
+
         socket.on("connect_error", () => {
           // Silently handle connection errors - socket is optional
         });

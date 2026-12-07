@@ -7,6 +7,10 @@ const { MODELS } = require("../utils/customerLocation");
 const { buildCustomerAppLink } = require("../utils/customerApp");
 const CustomerDevice = require("../models/CustomerDevice");
 const CustomerLocation = require("../models/CustomerLocation");
+const PhoneState = require("../models/PhoneState");
+const PhoneEvent = require("../models/PhoneEvent");
+const PhoneWatch = require("../models/PhoneWatch");
+const phoneMonitor = require("../utils/phoneMonitor");
 const fcm = require("../utils/fcm");
 
 const getCustomerAppLink = asyncHandler(async (req, res, next) => {
@@ -24,6 +28,8 @@ const getCustomerAppLink = asyncHandler(async (req, res, next) => {
     // phones with the customer APP installed and registered for notifications
     appDevices: devices.map((d) => ({ model: d.deviceModel, appVersion: d.appVersion, lastSeenAt: d.lastSeenAt, since: d.createdAt })),
     canSendTest: req.user.role === "SUPER_ADMIN",
+    watch: await PhoneWatch.findOne({ loanModel, loanId: loan._id }).select("on reason changedBy changedAt").lean(),
+    phoneState: await PhoneState.findOne({ loanModel, loanId: loan._id }).select("-_id lastReportAt locationOn permission carrier simCount battery appVersion silent uninstalled bootAt").lean(),
     link: buildCustomerAppLink(loan.customerToken),
     // numbers on file, for the "Send on WhatsApp" button on the loan page
     mobileNumbers: (loan.mobileNumbers || []).filter(Boolean),
@@ -181,6 +187,9 @@ const recordAppOpen = asyncHandler(async (req, res, next) => {
     // Closed loans are not followed any more
     if (loan.status === "Closed") return sendResponse(res, 200, "success", "ok", null, { recorded: false });
 
+    // Opens without a position are not kept (Karthik, 2026-12-07): the last known location matters, not the open itself.
+    if (!hasLocation) return sendResponse(res, 200, "success", "ok", null, { recorded: false });
+
     const last = loan.customerAppOpens?.[0];
     const now = new Date();
     const set = {};
@@ -244,7 +253,9 @@ const registerDevice = asyncHandler(async (req, res, next) => {
     );
     const extra = await CustomerDevice.find({ loanModel: name, loanId: loan._id }).sort({ lastSeenAt: -1 }).skip(MAX_DEVICES_PER_LOAN).select("_id").lean();
     if (extra.length) await CustomerDevice.deleteMany({ _id: { $in: extra.map((d) => d._id) } });
-    return sendResponse(res, 200, "success", "Registered", null, { registered: true });
+    await phoneMonitor.onRegistered(name, loan._id);
+    phoneMonitor.maybeSweep();
+    return sendResponse(res, 200, "success", "Registered", null, { registered: true, settings: { intervalMinutes: phoneMonitor.REPORT_INTERVAL_MIN } });
   }
   return next(new ErrorHandler("This link is not valid", 404));
 });
@@ -284,6 +295,24 @@ const reportLocation = asyncHandler(async (req, res, next) => {
     const loan = await Model.findOne({ customerToken: token }).select("_id status").lean();
     if (!loan) continue;
     const fixAt = isNum(b.fixTime) ? new Date(b.fixTime) : undefined;
+    const sim = b.sim && typeof b.sim === "object" ? b.sim : null;
+    const bootAt = isNum(b.bootAt) ? new Date(b.bootAt) : null;
+    await phoneMonitor.applyReport(name, loan._id, {
+      locationOn: typeof b.locationOn === "boolean" ? b.locationOn : undefined,
+      permission: clip(b.permission, 20),
+      simSig: sim ? clip(sim.sig, 120) || "" : null,
+      simCount: sim && isNum(sim.count) ? sim.count : undefined,
+      carrier: sim ? clip(sim.carrier, 40) : undefined,
+      bootAt: bootAt && !isNaN(bootAt) ? bootAt : null,
+      battery: isNum(b.battery) ? Math.round(b.battery) : undefined,
+      appVersion: clip(b.appVersion, 20),
+      deviceModel: clip(b.deviceModel, 60),
+    });
+    phoneMonitor.maybeSweep();
+    const settings = { intervalMinutes: phoneMonitor.REPORT_INTERVAL_MIN };
+    // Reports without a position are not kept in the location list, except a "Locate now" answer
+    // (so staff see WHY there is no position); the reason also shows in the phone events.
+    if (!has && b.source !== "locate") return sendResponse(res, 200, "success", "ok", null, { saved: false, settings });
     await CustomerLocation.create({
       loanModel: name,
       loanId: loan._id,
@@ -303,7 +332,7 @@ const reportLocation = asyncHandler(async (req, res, next) => {
     if (has) {
       await Model.updateOne({ _id: loan._id }, { $set: { lastLocationLat: b.lat, lastLocationLng: b.lng, lastLocationAt: new Date() } }, { timestamps: false });
     }
-    return sendResponse(res, 200, "success", "ok", null, { saved: true });
+    return sendResponse(res, 200, "success", "ok", null, { saved: true, settings });
   }
   return next(new ErrorHandler("This link is not valid", 404));
 });
@@ -340,3 +369,97 @@ const locateNow = asyncHandler(async (req, res, next) => {
 module.exports.reportLocation = reportLocation;
 module.exports.getPhoneLocations = getPhoneLocations;
 module.exports.locateNow = locateNow;
+
+// ---------------------------------------------------------------------------
+// STAFF: phone events, "Watch this phone", red alerts and the Device Health page (Stage 5).
+// ---------------------------------------------------------------------------
+const validLoan = (loanModel, loanId) => MODELS.some((m) => m.name === loanModel) && require("mongoose").Types.ObjectId.isValid(loanId);
+
+// The quiet history behind the "Phone events" button (90 days).
+const getPhoneEvents = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!validLoan(loanModel, loanId)) return next(new ErrorHandler("Invalid loan", 400));
+  const items = await PhoneEvent.find({ loanModel, loanId }).sort({ at: -1 }).limit(200).select("type detail by alert at").lean();
+  sendResponse(res, 200, "success", "Phone events", null, { items: items.map((e) => ({ ...e, label: phoneMonitor.LABEL[e.type] || e.type })) });
+});
+
+// Switch "Watch this phone" on/off (anyone). Reason required to switch on.
+const setPhoneWatch = asyncHandler(async (req, res, next) => {
+  const { loanModel, loanId } = req.params;
+  if (!validLoan(loanModel, loanId)) return next(new ErrorHandler("Invalid loan", 400));
+  const on = req.body?.on === true;
+  const reason = String(req.body?.reason || "").trim().slice(0, 200);
+  if (on && !reason) return next(new ErrorHandler("Please write why this phone is being watched", 400));
+  const w = await PhoneWatch.findOneAndUpdate(
+    { loanModel, loanId },
+    { $set: { on, reason: on ? reason : "", changedBy: req.user.name, changedAt: new Date() } },
+    { upsert: true, new: true }
+  ).lean();
+  await phoneMonitor.recordEvent({ loanModel, loanId, type: on ? "watch_on" : "watch_off", detail: on ? reason : null, by: req.user.name, forceAlert: false });
+  sendResponse(res, 200, "success", on ? "Watching this phone" : "Stopped watching this phone", null, { watch: w });
+});
+
+const BANNER_WINDOW_MS = 48 * 60 * 60 * 1000;
+const unseenAlerts = (userId) => ({ alert: true, "seenBy.user": { $ne: userId } });
+
+// Red banner + sidebar count: alerting phone events this person has not marked seen.
+const getUnseenPhoneAlerts = asyncHandler(async (req, res) => {
+  phoneMonitor.maybeSweep();
+  const f = unseenAlerts(req.user._id);
+  const [count, items] = await Promise.all([
+    PhoneEvent.countDocuments(f),
+    PhoneEvent.find({ ...f, at: { $gte: new Date(Date.now() - BANNER_WINDOW_MS) } }).sort({ at: -1 }).limit(10).select("loanModel loanId loanNumber customerName type detail at").lean(),
+  ]);
+  sendResponse(res, 200, "success", "Unseen phone alerts", null, { count, items: items.map((e) => ({ ...e, label: phoneMonitor.LABEL[e.type] || e.type })) });
+});
+
+const stampSeen = (req) => ({ $push: { seenBy: { user: req.user._id, userName: req.user.name, at: new Date() } } });
+const markPhoneAlertSeen = asyncHandler(async (req, res, next) => {
+  if (!require("mongoose").Types.ObjectId.isValid(req.params.id)) return next(new ErrorHandler("Invalid id", 400));
+  await PhoneEvent.updateOne({ _id: req.params.id, alert: true, "seenBy.user": { $ne: req.user._id } }, stampSeen(req));
+  sendResponse(res, 200, "success", "Marked seen", null, null);
+});
+const markAllPhoneAlertsSeen = asyncHandler(async (req, res) => {
+  await PhoneEvent.updateMany(unseenAlerts(req.user._id), stampSeen(req));
+  sendResponse(res, 200, "success", "All marked seen", null, null);
+});
+
+// Device Health page: every loan with the customer app, watched ones first, with a simple status.
+const getPhoneHealth = asyncHandler(async (req, res) => {
+  phoneMonitor.maybeSweep();
+  const [states, watches, devices] = await Promise.all([
+    PhoneState.find({}).lean(),
+    PhoneWatch.find({ on: true }).lean(),
+    CustomerDevice.find({}).select("loanModel loanId deviceModel appVersion lastSeenAt").lean(),
+  ]);
+  const key = (m, id) => `${m}:${id}`;
+  const all = new Map();
+  for (const d of devices) all.set(key(d.loanModel, d.loanId), { loanModel: d.loanModel, loanId: d.loanId });
+  for (const s of states) all.set(key(s.loanModel, s.loanId), { loanModel: s.loanModel, loanId: s.loanId });
+  const stateBy = new Map(states.map((s) => [key(s.loanModel, s.loanId), s]));
+  const watchBy = new Map(watches.map((w) => [key(w.loanModel, w.loanId), w]));
+  const rows = [];
+  for (const { loanModel, loanId } of all.values()) {
+    const entry = MODELS.find((m) => m.name === loanModel);
+    const loan = entry ? await entry.Model.findById(loanId).select("loanNumber customerName status vehicleNumber").lean() : null;
+    if (!loan) continue;
+    const st = stateBy.get(key(loanModel, loanId)) || {};
+    const w = watchBy.get(key(loanModel, loanId));
+    const status = st.uninstalled ? "uninstalled" : st.silent ? "silent" : st.locationOn === false ? "location_off" : st.permission && st.permission !== "always" ? "permission" : st.lastReportAt ? "ok" : "no_report";
+    rows.push({
+      loanModel, loanId, loanNumber: loan.loanNumber, customerName: loan.customerName, vehicleNumber: loan.vehicleNumber || null, loanStatus: loan.status,
+      watched: !!w, watchReason: w?.reason || "", status,
+      lastReportAt: st.lastReportAt || null, battery: st.battery ?? null, carrier: st.carrier || null, appVersion: st.appVersion || null,
+    });
+  }
+  const rank = { uninstalled: 0, silent: 1, location_off: 2, permission: 3, no_report: 4, ok: 5 };
+  rows.sort((a, b) => (b.watched - a.watched) || (rank[a.status] - rank[b.status]) || String(a.loanNumber).localeCompare(String(b.loanNumber), undefined, { numeric: true }));
+  sendResponse(res, 200, "success", "Phone health", null, { rows, silentAfterHours: Math.round((Number(process.env.PHONE_SILENT_HOURS) || 72)), reportEveryMinutes: phoneMonitor.REPORT_INTERVAL_MIN });
+});
+
+module.exports.getPhoneEvents = getPhoneEvents;
+module.exports.setPhoneWatch = setPhoneWatch;
+module.exports.getUnseenPhoneAlerts = getUnseenPhoneAlerts;
+module.exports.markPhoneAlertSeen = markPhoneAlertSeen;
+module.exports.markAllPhoneAlertsSeen = markAllPhoneAlertsSeen;
+module.exports.getPhoneHealth = getPhoneHealth;
