@@ -19,7 +19,7 @@ const navItems = [
     roles: ["SUPER_ADMIN"],
   },
   { name: "Location Updates", href: "/admin/location-updates", icon: "📍" },
-  { name: "Phone Health", href: "/admin/phone-health", icon: "📱" },
+  { name: "Cust Phone health", href: "/admin/phone-health", icon: "📱" },
   //{ name: "Customers", href: "/admin/customers", icon: "👤" },
   { name: "To-Do List", href: "/admin/todo", icon: "📋" },
   { name: "Collections", href: "/admin/collections", icon: "🏦" },
@@ -330,7 +330,7 @@ const Sidebar = () => {
                       {locationUnseen}
                     </span>
                   )}
-                  {item.name === "Phone Health" && phoneUnseen > 0 && (
+                  {item.name === "Cust Phone health" && phoneUnseen > 0 && (
                     <span className="ml-auto bg-red-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full animate-pulse">
                       {phoneUnseen}
                     </span>
@@ -479,7 +479,7 @@ const Sidebar = () => {
                         {locationUnseen}
                       </span>
                     )}
-                    {item.name === "Phone Health" && phoneUnseen > 0 && (
+                    {item.name === "Cust Phone health" && phoneUnseen > 0 && (
                       <span className="ml-auto bg-red-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">
                         {phoneUnseen}
                       </span>

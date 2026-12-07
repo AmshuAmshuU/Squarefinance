@@ -56,7 +56,7 @@ const PhoneHealthPage = () => {
         <div className="flex-1 flex flex-col min-w-0">
           <Navbar />
           <main className="py-6 px-4 sm:px-8" style={{ maxWidth: 820, width: "100%" }}>
-            <h1 style={{ fontSize: 22, fontWeight: 900, color: c.text, margin: 0 }}>📱 Phone Health</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 900, color: c.text, margin: 0 }}>📱 Cust Phone health</h1>
             <p style={{ fontSize: 12, color: c.muted, margin: "4px 0 14px" }}>
               Customer phones with the Square Finance app. Phones report every {data?.reportEveryMinutes || 30} minutes; "Silent" = no report for {data ? Math.round(data.silentAfterHours / 24) : 3} days.
               Red alerts come only for watched phones and for an uninstalled app.
