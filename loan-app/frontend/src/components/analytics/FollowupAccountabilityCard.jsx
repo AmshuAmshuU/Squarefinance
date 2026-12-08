@@ -103,6 +103,58 @@ const FollowupAccountabilityCard = () => {
 
   const activeItems = activeTab ? data[activeTab]?.items || [] : [];
 
+  // Total owed right now in each list (the bracket figure of every row: EMIs due today or earlier, balance only),
+  // with a small tap-to-open split by loan type. Display only.
+  const [openSplit, setOpenSplit] = useState({ today: false, stale: false });
+  const totalsOf = (items) => {
+    const by = { Vehicle: 0, Weekly: 0, Daily: 0, Interest: 0 };
+    let total = 0;
+    for (const i of items || []) {
+      const v = Number(i.totalDueNow) || 0;
+      total += v;
+      if (by[i.loanType] !== undefined) by[i.loanType] += v;
+    }
+    return { total, split: Object.entries(by).filter(([, v]) => v > 0) };
+  };
+  const renderTotal = (tab) => {
+    const { total, split } = totalsOf(data[tab]?.items);
+    const open = openSplit[tab];
+    const cls = "text-[10px] font-bold text-slate-400 uppercase tracking-widest";
+    return (
+      <div className="mt-1">
+        <span
+          role="button"
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation(); // only the split opens - the list below stays as it is
+            if (split.length) setOpenSplit((p) => ({ ...p, [tab]: !p[tab] }));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (split.length) setOpenSplit((p) => ({ ...p, [tab]: !p[tab] }));
+            }
+          }}
+          className={`${cls} inline-flex items-center gap-1 cursor-pointer`}
+        >
+          ₹{total.toLocaleString("en-IN")}
+          {split.length > 0 && <ChevronDown className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} />}
+        </span>
+        {open && (
+          <div className="mt-0.5">
+            {split.map(([type, v]) => (
+              <p key={type} className={`${cls} flex justify-between gap-2 max-w-[140px]`}>
+                <span>{type}</span>
+                <span>₹{v.toLocaleString("en-IN")}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-100/50 overflow-hidden">
       <div className="p-6 border-b border-slate-100 bg-slate-50/30">
@@ -124,7 +176,7 @@ const FollowupAccountabilityCard = () => {
           <div className="grid grid-cols-2 divide-x divide-slate-100">
             <button
               onClick={() => toggleTab("today")}
-              className={`p-6 text-left transition-colors ${activeTab === "today" ? "bg-blue-50" : "hover:bg-slate-50"}`}
+              className={`p-6 text-left transition-colors flex flex-col justify-start ${activeTab === "today" ? "bg-blue-50" : "hover:bg-slate-50"}`}
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
@@ -136,11 +188,12 @@ const FollowupAccountabilityCard = () => {
               </div>
               <p className="text-2xl font-black text-slate-900">{data.today.count}</p>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Followups today</p>
+              {renderTotal("today")}
             </button>
 
             <button
               onClick={() => toggleTab("stale")}
-              className={`p-6 text-left transition-colors ${activeTab === "stale" ? "bg-red-50" : "hover:bg-slate-50"}`}
+              className={`p-6 text-left transition-colors flex flex-col justify-start ${activeTab === "stale" ? "bg-red-50" : "hover:bg-slate-50"}`}
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="p-2 rounded-xl bg-red-50 text-red-600">
@@ -152,6 +205,7 @@ const FollowupAccountabilityCard = () => {
               </div>
               <p className="text-2xl font-black text-slate-900">{data.stale.count}</p>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Old followups pending</p>
+              {renderTotal("stale")}
             </button>
           </div>
 
