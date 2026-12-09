@@ -8,6 +8,9 @@ import { getCustomerPage, recordAppOpen } from "../../../services/customerApp.se
 // the EMI table with no amounts anywhere. Nothing on it can be edited.
 // Always light colours, English for now (Kannada text comes later).
 const OFFICE_PHONE = "9900900007";
+// The number customers type into their UPI payment apps (shown under the QR code in the Payment card)
+const PAYMENT_NUMBER = "9900900007";
+const PAYMENT_NUMBER_SHOWN = "99009 00007";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // "2026-09-28" -> "28 Sep 2026" (always with the year)
@@ -15,6 +18,12 @@ const fmtDate = (ymd) => {
   if (!ymd) return "";
   const [y, m, d] = ymd.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
+};
+// The name column is narrow now (the Payment card takes the right side): shrink a name a little when it has a very long word
+// so it is never broken in the middle of a word.
+const nameSize = (name) => {
+  const longest = String(name || "").split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0);
+  return longest <= 9 ? 15 : longest <= 11 ? 13.5 : 11.5;
 };
 const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
 
@@ -41,7 +50,7 @@ const Header = () => {
       </div>
 
       {/* Karnataka flag with the auto in front of it - decoration only. Hidden on very narrow phones. */}
-      <div className="relative shrink-0 hidden min-[350px]:block pointer-events-none" style={{ width: 58, height: 40 }} aria-hidden="true">
+      <div className="relative shrink-0 hidden min-[370px]:block pointer-events-none" style={{ width: 58, height: 40 }} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/karnataka-flag.jpg" alt="" style={{ position: "absolute", right: 0, top: 2, width: 44, height: 28, objectFit: "cover", mixBlendMode: "multiply", borderRadius: 2 }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -113,7 +122,7 @@ const DocumentsMenu = ({ documents }) => {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-20 w-52 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 z-20 w-52 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
           {documents.map((d) => (
             <button
               key={d.key}
@@ -127,7 +136,7 @@ const DocumentsMenu = ({ documents }) => {
           ))}
         </div>
       )}
-      {note && <p className="absolute right-0 top-full mt-1 w-48 text-[12px] text-slate-500 text-right">{note}</p>}
+      {note && <p className="absolute left-0 top-full mt-1 w-48 text-[12px] text-slate-500 text-left">{note}</p>}
 
       {viewing && (
         <div className="fixed inset-0 z-50 flex flex-col bg-black" onClick={() => setViewing(null)}>
@@ -154,11 +163,11 @@ const DocumentsMenu = ({ documents }) => {
   );
 };
 
-const PhotoTile = ({ url }) => {
+const PhotoTile = ({ url, small }) => {
   // If the picture cannot be loaded for any reason, show the grey silhouette instead of an empty box
   const [broken, setBroken] = useState(false);
   return (
-  <div className="w-[62px] h-[80px] shrink-0 rounded-lg border border-slate-300 bg-slate-200 text-slate-400 overflow-hidden flex items-center justify-center">
+  <div className={`${small ? "w-[54px] h-[66px]" : "w-[62px] h-[80px]"} shrink-0 rounded-lg border border-slate-300 bg-slate-200 text-slate-400 overflow-hidden flex items-center justify-center`}>
     {url && !broken ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={url} alt="" className="w-full h-full object-cover" onError={() => setBroken(true)} />
@@ -169,6 +178,37 @@ const PhotoTile = ({ url }) => {
       </svg>
     )}
   </div>
+  );
+};
+
+// "Payment": the company's payment QR code (tap = big) and the number to type in a UPI app (tap = call). Not shown on closed loans.
+const PaymentCard = () => {
+  const [big, setBig] = useState(false);
+  return (
+    <div className="self-start rounded-xl border-2 border-green-600 bg-green-50 px-1.5 py-2 text-center">
+      <p className="text-[12px] font-bold mb-1">Payment</p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/payment-qr.jpg"
+        alt="Payment QR code"
+        onClick={() => setBig(true)}
+        style={{ width: 104, height: 104, objectFit: "contain", display: "block", margin: "0 auto", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, cursor: "zoom-in" }}
+      />
+      <a href={`tel:${PAYMENT_NUMBER}`} className="block text-[16px] font-bold tracking-wide mt-1.5" style={{ color: "inherit", textDecoration: "none" }}>
+        {PAYMENT_NUMBER_SHOWN}
+      </a>
+      {big && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4" onClick={() => setBig(false)}>
+          <div className="w-full max-w-[280px] rounded-2xl bg-white p-4 text-center" onClick={(e) => e.stopPropagation()}>
+            <p className="text-[14px] font-bold mb-2">Payment</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/payment-qr.jpg" alt="Payment QR code" style={{ width: "100%", maxWidth: 230, margin: "0 auto", display: "block", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6 }} />
+            <a href={`tel:${PAYMENT_NUMBER}`} className="block text-[20px] font-bold tracking-wide mt-2" style={{ color: "inherit", textDecoration: "none" }}>{PAYMENT_NUMBER_SHOWN}</a>
+            <button type="button" onClick={() => setBig(false)} className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-[13px] font-bold text-slate-700">Close</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -250,16 +290,22 @@ export default function CustomerPage() {
 
         {state === "ready" && data && (
           <>
-            <div className="flex items-start gap-3 mb-4">
-              <PhotoTile url={data.photoUrl} />
-              <div className="min-w-0 flex-1">
-                {data.customerName && <p className="text-[19px] leading-snug font-black uppercase break-words mb-1">{data.customerName}</p>}
-                <p className="text-xs text-slate-500 font-semibold">Loan number</p>
-                <p className="text-[26px] leading-tight font-black">{data.loanNumber}</p>
-                {data.vehicleNumber && <p className="text-[15px] font-bold mt-0.5">{data.vehicleNumber}</p>}
+            {/* Left: photo + name + loan number, then vehicle number, tenure and Documents. Right: the Payment card (not on closed loans). */}
+            <div className={`grid gap-3 mb-4 ${data.closed ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_138px]"}`}>
+              <div className="min-w-0">
+                <div className="flex items-start gap-2.5">
+                  <PhotoTile url={data.photoUrl} small />
+                  <div className="min-w-0 flex-1">
+                    {data.customerName && <p className="leading-tight font-black uppercase break-words mb-1" style={{ fontSize: `min(${nameSize(data.customerName)}px, 4.1vw)` }}>{data.customerName}</p>}
+                    <p className="text-xs text-slate-500 font-semibold">Loan number</p>
+                    <p className="text-[24px] leading-tight font-black">{data.loanNumber}</p>
+                  </div>
+                </div>
+                {data.vehicleNumber && <p className="text-[15px] font-bold mt-2">{data.vehicleNumber}</p>}
                 {data.tenureMonths ? <p className="text-[13px] font-semibold text-slate-600 mt-0.5">Tenure: {data.tenureMonths} months</p> : null}
+                {data.loanType === "Loan" && data.documents && <div className="mt-2"><DocumentsMenu documents={data.documents} /></div>}
               </div>
-              {data.loanType === "Loan" && data.documents && <DocumentsMenu documents={data.documents} />}
+              {!data.closed && <PaymentCard />}
             </div>
 
             {data.closed ? (
