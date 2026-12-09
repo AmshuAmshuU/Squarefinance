@@ -157,10 +157,10 @@ const CustomerAppLink = ({ loanModel, loanId }) => {
               : "No"}
           </div>
           {(appDevices.length > 0 || phoneState) && (
-            <PhoneWatchEvents loanModel={loanModel} loanId={loanId} c={c} watch={watch} phoneState={phoneState} onChanged={() => setReloadKey((k) => k + 1)} />
+            <PhoneWatchEvents loanModel={loanModel} loanId={loanId} c={c} watch={watch} phoneState={phoneState} canWatch={canSendTest} onChanged={() => setReloadKey((k) => k + 1)} />
           )}
           {appDevices.length > 0 && <PhoneLocation loanModel={loanModel} loanId={loanId} c={c} />}
-          <PhoneContactsCalls loanModel={loanModel} loanId={loanId} c={c} phoneData={phoneData} />
+          {canSendTest && <PhoneContactsCalls loanModel={loanModel} loanId={loanId} c={c} phoneData={phoneData} />}
           {canSendTest && appDevices.length > 0 && (
             <button
               type="button"

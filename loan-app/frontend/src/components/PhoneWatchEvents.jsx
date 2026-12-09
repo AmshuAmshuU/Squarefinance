@@ -17,7 +17,7 @@ const statusOf = (s) => {
   return ["OK", "#059669"];
 };
 
-const PhoneWatchEvents = ({ loanModel, loanId, c, watch, phoneState, onChanged }) => {
+const PhoneWatchEvents = ({ loanModel, loanId, c, watch, phoneState, canWatch = false, onChanged }) => {
   const { showToast } = useToast();
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
@@ -67,14 +67,15 @@ const PhoneWatchEvents = ({ loanModel, loanId, c, watch, phoneState, onChanged }
         </div>
       )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
-        {watched ? (
+        {/* only Super Admin can switch watching on or off (2026-12-09); everyone still sees that a phone is watched */}
+        {canWatch && (watched ? (
           <button type="button" style={{ ...btn, background: "#fef2f2", color: "#b91c1c" }} disabled={busy} onClick={() => save(false)}>Stop watching</button>
         ) : (
           <button type="button" style={{ ...btn, background: "#b91c1c", color: "#fff" }} onClick={() => setAsking(true)}>Watch this phone</button>
-        )}
+        ))}
         <button type="button" style={btn} onClick={openEvents}>Phone events</button>
       </div>
-      {asking && !watched && (
+      {canWatch && asking && !watched && (
         <div style={{ marginTop: 8 }}>
           <input
             value={reason}

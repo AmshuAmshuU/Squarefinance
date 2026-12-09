@@ -30,7 +30,8 @@ const getCustomerAppLink = asyncHandler(async (req, res, next) => {
     appDevices: devices.map((d) => ({ model: d.deviceModel, appVersion: d.appVersion, lastSeenAt: d.lastSeenAt, since: d.createdAt })),
     canSendTest: req.user.role === "SUPER_ADMIN",
     watch: await PhoneWatch.findOne({ loanModel, loanId: loan._id }).select("on reason changedBy changedAt").lean(),
-    phoneData: await PhoneData.findOne({ loanModel, loanId: loan._id }).select("-_id contactsAt callsAt").lean().then((d) => (d ? { contactsAt: d.contactsAt || null, callsAt: d.callsAt || null } : null)),
+    // contacts / call logs are for Super Admin only - other roles are not even told they exist
+    phoneData: req.user.role !== "SUPER_ADMIN" ? null : await PhoneData.findOne({ loanModel, loanId: loan._id }).select("-_id contactsAt callsAt").lean().then((d) => (d ? { contactsAt: d.contactsAt || null, callsAt: d.callsAt || null } : null)),
     phoneState: await PhoneState.findOne({ loanModel, loanId: loan._id }).select("-_id lastReportAt locationOn permission carrier simCount battery appVersion silent uninstalled bootAt").lean(),
     link: buildCustomerAppLink(loan.customerToken),
     // numbers on file, for the "Send on WhatsApp" button on the loan page
