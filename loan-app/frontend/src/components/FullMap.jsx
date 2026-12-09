@@ -413,6 +413,15 @@ const FullMap = () => {
       <div style={{ flex: 1, minHeight: 0, display: "flex", borderTop: `1px solid ${c.border}` }}>
         {wide && (
           <div style={{ width: 230, flex: "none", overflowY: "auto", borderRight: `1px solid ${c.border}`, background: c.card }}>
+            {/* How many pins the chosen filter (and search) shows - tablet / computer list only */}
+            <div style={{ position: "sticky", top: 0, zIndex: 1, background: c.card, borderBottom: `1px solid ${c.border}`, padding: "8px 10px", fontSize: 12, fontWeight: 800, color: c.text }}>
+              {isHome && !homes ? "Loading homes…" : (
+                <>
+                  {listRows.length} {isHome ? (listRows.length === 1 ? "home" : "homes") : listRows.length === 1 ? "phone" : "phones"}
+                  <span style={{ fontWeight: 600, color: c.muted }}> · {FILTERS.find(([k]) => k === filter)?.[1]}{q.trim() ? " + search" : ""}</span>
+                </>
+              )}
+            </div>
             {listRows.length === 0 && <div style={{ padding: 12, fontSize: 12, color: c.muted }}>{isHome ? (homes ? "No saved homes here." : "Loading homes…") : loadedAt ? "No phones here." : "Loading…"}</div>}
             {listRows.map((p) => (
               <button key={keyOf(p)} type="button" onClick={() => pick(p)}
