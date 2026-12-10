@@ -49,14 +49,6 @@ const Header = () => {
         <div className="text-[13px] font-bold tracking-wide leading-tight text-slate-900">SQUARE<br />FINANCE</div>
       </div>
 
-      {/* Karnataka flag with the auto in front of it - decoration only. Hidden on very narrow phones. */}
-      <div className="relative shrink-0 hidden min-[370px]:block pointer-events-none" style={{ width: 58, height: 40 }} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/karnataka-flag.jpg" alt="" style={{ position: "absolute", right: 0, top: 2, width: 44, height: 28, objectFit: "cover", mixBlendMode: "multiply", borderRadius: 2 }} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/auto-v2.png" alt="" style={{ position: "absolute", left: 0, bottom: -3, width: 36, height: 30, objectFit: "contain", filter: "drop-shadow(1px 1px 1.5px rgba(0,0,0,0.28))" }} />
-      </div>
-
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -266,6 +258,16 @@ export default function CustomerPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900" style={{ colorScheme: "light" }}>
       <div className="w-full max-w-md mx-auto px-4 py-4">
+        {/* Top strip, edge to edge: Kannada film heroes with the auto and Karnataka flag in the middle. ONE picture,
+            so it scales evenly on every phone (public/hero-strip.webp, 1170x180). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/hero-strip.webp"
+          alt=""
+          width={1170}
+          height={180}
+          style={{ display: "block", width: "calc(100% + 32px)", maxWidth: "none", height: "auto", margin: "-16px -16px 8px" }}
+        />
         <Header />
 
         {state === "loading" && (
