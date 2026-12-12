@@ -2,6 +2,8 @@
 // Layout updated to move Additional Mobile Numbers (Customer) below the main Mobile Number field.
 import { useState, useEffect, useRef } from "react";
 import { useFormik } from "formik";
+import { useRouter } from "next/navigation";
+import { Printer } from "lucide-react";
 import { useFormDirty } from "../utils/useFormDirty";
 import HouseLocationCard from "./HouseLocationCard";
 import SeizingNoticePopup from "./SeizingNoticePopup";
@@ -49,6 +51,7 @@ const LoanForm = ({
 }) => {
   const { showToast } = useToast();
   const { isDarkMode } = useUI();
+  const router = useRouter();
   const user = getUserFromToken();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
@@ -390,6 +393,25 @@ const LoanForm = ({
   };
 
   useFormDirty(formik, formStateRef);
+
+  // "Print": the paper record sheet of a saved loan (app/print/loan/[id]).
+  // It prints what is SAVED, so unsaved changes on the edit page stop it first.
+  const openPrint = () => {
+    if (!isViewOnly && formStateRef?.current?.isDirty()) {
+      showToast("Please save your changes first, then print", "error");
+      return;
+    }
+    router.push(`/print/loan/${initialData._id}`);
+  };
+  const printButton = (extra) => (
+    <button
+      type="button"
+      onClick={openPrint}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-primary/30 rounded-lg text-[11px] font-black text-primary uppercase tracking-widest shadow-sm hover:bg-blue-50 ${extra}`}
+    >
+      <Printer size={13} /> Print
+    </button>
+  );
 
   const handleDisbursementApply = (disbursements) => {
     formik.setFieldValue("loanTerms.disbursement", disbursements);
@@ -759,7 +781,7 @@ const LoanForm = ({
                 System Information
               </h3>
 
-              <div className="flex items-center gap-2">
+              <div className="w-full md:w-auto flex items-center gap-2">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                   Status
                 </label>
@@ -777,6 +799,7 @@ const LoanForm = ({
                   <option value="Seized">Seized</option>
                   <option value="Pending">Pending</option>
                 </select>
+                {initialData?._id && printButton("ml-auto md:hidden")}
               </div>
 
               <div className="w-full md:w-auto min-w-[150px] flex flex-wrap justify-start md:justify-end gap-x-4 gap-y-2">
@@ -831,9 +854,12 @@ const LoanForm = ({
 
           {/* 1. Customer Details */}
           <div className="space-y-4">
-            <h3 className="text-xs font-black text-primary uppercase tracking-[0.2em] border-b border-primary/10 pb-2">
-              Customer Details
-            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 items-end border-b border-primary/10 pb-2">
+              <h3 className="text-xs font-black text-primary uppercase tracking-[0.2em]">
+                Customer Details
+              </h3>
+              {initialData?._id && <div className="hidden md:block">{printButton("")}</div>}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
