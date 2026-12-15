@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { addDays, format } from "date-fns";
 import { useFormik } from "formik";
+import { useRouter } from "next/navigation";
+import { Printer } from "lucide-react";
+import { useToast } from "../context/ToastContext";
 import { useFormDirty } from "../utils/useFormDirty";
 import HouseLocationCard from "./HouseLocationCard";
 import * as Yup from "yup";
@@ -37,6 +40,8 @@ const WeeklyLoanForm = ({
   const user = getUserFromToken();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const { isDarkMode } = useUI();
+  const router = useRouter();
+  const { showToast } = useToast();
   const [isDisbursementModalOpen, setIsDisbursementModalOpen] = useState(false);
   const [activeContactMenu, setActiveContactMenu] = useState(null); // { number, name, type, x, y }
 
@@ -137,6 +142,26 @@ const WeeklyLoanForm = ({
   });
 
   useFormDirty(formik, formStateRef);
+
+  // "Print": the half-size paper record sheet of a saved weekly loan
+  // (app/print/weekly-loan/[id]). It prints what is SAVED, so unsaved changes
+  // on the edit page stop it first.
+  const openPrint = () => {
+    if (!isViewOnly && formStateRef?.current?.isDirty()) {
+      showToast("Please save your changes first, then print", "error");
+      return;
+    }
+    router.push(`/print/weekly-loan/${initialData._id}`);
+  };
+  const printButton = (extra) => (
+    <button
+      type="button"
+      onClick={openPrint}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-primary/30 rounded-lg text-[11px] font-black text-primary uppercase tracking-widest shadow-sm hover:bg-blue-50 ${extra}`}
+    >
+      <Printer size={13} /> Print
+    </button>
+  );
 
   const handleDisbursementApply = (disbursements) => {
     setFieldValue("disbursement", disbursements);
@@ -285,7 +310,7 @@ const WeeklyLoanForm = ({
       `}</style>
       {/* Customer Info */}
       <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 relative">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6 pb-4 md:pb-2 border-b border-primary/10">
+        <div className="flex flex-col md:grid md:grid-cols-3 items-start md:items-center justify-between gap-4 mb-6 pb-4 md:pb-2 border-b border-primary/10">
           <h2 className="text-lg md:text-xl font-black text-slate-900 flex items-center gap-2 md:gap-3 uppercase tracking-tight">
             <span className="w-8 h-8 md:w-10 md:h-10 bg-primary/10 text-primary rounded-xl flex items-center justify-center text-base md:text-lg">
               👤
@@ -293,7 +318,7 @@ const WeeklyLoanForm = ({
             Customer & Basic Info
           </h2>
 
-          <div className="flex items-center gap-2">
+          <div className="w-full md:w-auto flex items-center gap-2">
             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
               Status
             </label>
@@ -310,6 +335,7 @@ const WeeklyLoanForm = ({
               <option value="Seized">Seized</option>
               <option value="Pending">Pending</option>
             </select>
+            {initialData?._id && printButton("ml-auto md:ml-4")}
           </div>
 
           <div className="w-full md:w-auto min-w-[150px] flex flex-wrap justify-start md:justify-end gap-x-4 gap-y-2">
