@@ -49,7 +49,7 @@ const LOAN_EDIT_PATH = {
 
 // Back from a loan returns to Analytics with the "Today" view and its popup as they were left. Own sessionStorage slot,
 // used only when the page was just opened by Back (the Collection Efficiency card owns the page's snapshot).
-const MEMORY_KEY = "sf_profit_today";
+const MEMORY_KEY = "sf_profit_today"; // also remembers a chosen single day (popupDate), if that is what was open
 const readMemory = () => {
   try {
     if (!readSnapshot("/admin/analytics")) return null;
@@ -63,6 +63,10 @@ const writeMemory = (value) => {
     sessionStorage.setItem(MEMORY_KEY, JSON.stringify(value));
   } catch {}
 };
+
+// "11 Dec 2026" from a YYYY-MM-DD day
+const formatDay = (ymd) =>
+  new Date(`${ymd}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 const formatCurrency = (value) =>
   `₹${Math.round(value || 0).toLocaleString("en-IN")}`;
@@ -154,7 +158,7 @@ const CumulativeTooltip = ({ active, payload, label }) => {
 const ProfitOverview = () => {
   const { isDarkMode } = useUI();
   const [memory] = useState(readMemory);
-  const [interval, setIntervalValue] = useState(memory?.popupType ? "today" : "all");
+  const [interval, setIntervalValue] = useState(memory?.popupType ? (memory?.popupDate ? "custom" : "today") : "all");
   // Today only: tap a green per-type number to see the items behind it
   const [popupType, setPopupType] = useState(memory?.popupType || null);
   const [popupRow, setPopupRow] = useState(memory?.popupRow || null);
@@ -162,10 +166,11 @@ const ProfitOverview = () => {
   const [popup, setPopup] = useState(null);
   const [popupLoading, setPopupLoading] = useState(false);
   const [popupError, setPopupError] = useState(null);
-  const [customDates, setCustomDates] = useState({
-    start: getISTDateNDaysAgo(30),
-    end: getTodayIST(),
-  });
+  const [customDates, setCustomDates] = useState(
+    memory?.popupType && memory?.popupDate
+      ? { start: memory.popupDate, end: memory.popupDate }
+      : { start: getISTDateNDaysAgo(30), end: getTodayIST() },
+  );
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -194,14 +199,18 @@ const ProfitOverview = () => {
     fetchProfit();
   }, [fetchProfit]);
 
-  // The popup only exists for the Today option
-  useEffect(() => {
-    if (interval !== "today") setPopupType(null);
-  }, [interval]);
+  // The split pop-up exists for ONE day only: the Today option, or Custom Range with the start and end on the same day
+  const singleDay = interval === "today" ? "today" : interval === "custom" && customDates.start && customDates.start === customDates.end ? customDates.start : null;
+  const dayDate = singleDay && singleDay !== "today" ? singleDay : null; // a chosen day (not "today")
+  const dayLabel = singleDay === "today" ? "Today" : singleDay ? formatDay(singleDay) : "";
 
   useEffect(() => {
-    writeMemory({ popupType, popupRow, popupScroll });
-  }, [popupType, popupRow, popupScroll]);
+    if (!singleDay) setPopupType(null);
+  }, [singleDay]);
+
+  useEffect(() => {
+    writeMemory({ popupType, popupRow, popupScroll, popupDate: dayDate });
+  }, [popupType, popupRow, popupScroll, dayDate]);
 
   useEffect(() => {
     if (!popupType) return undefined;
@@ -209,7 +218,7 @@ const ProfitOverview = () => {
     setPopup(null);
     setPopupError(null);
     setPopupLoading(true);
-    getProfitDetailsToday(popupType)
+    getProfitDetailsToday(popupType, dayDate)
       .then((res) => {
         if (!cancelled) setPopup(res.data || null);
       })
@@ -222,7 +231,7 @@ const ProfitOverview = () => {
     return () => {
       cancelled = true;
     };
-  }, [popupType]);
+  }, [popupType, dayDate]);
 
   const openPopup = (type) => {
     setPopupRow(null);
@@ -346,11 +355,11 @@ const ProfitOverview = () => {
                       </span>
                     </td>
                     <td className="py-1.5 text-right font-black text-emerald-600">
-                      {interval === "today" && value !== 0 ? (
+                      {singleDay && value !== 0 ? (
                         <button
                           type="button"
                           onClick={() => openPopup(row.key)}
-                          aria-label={`Show what makes up today's ${row.label.toLowerCase()} profit`}
+                          aria-label={`Show what makes up ${singleDay === "today" ? "today's" : `the ${dayLabel}`} ${row.label.toLowerCase()} profit`}
                           className="font-black underline decoration-dotted underline-offset-4 cursor-pointer"
                           style={{ touchAction: "manipulation" }}
                         >
@@ -378,9 +387,10 @@ const ProfitOverview = () => {
               {error}
             </p>
           )}
-          {popupType && interval === "today" && (
+          {popupType && singleDay && (
             <ProfitDetailPopup
-              title={`${TYPE_ROWS.find((r) => r.key === popupType)?.label} profit · Today`}
+              title={`${TYPE_ROWS.find((r) => r.key === popupType)?.label} profit · ${dayLabel}`}
+              dayLabel={singleDay === "today" ? "today" : "that day"}
               subtitle="What makes up this number"
               loading={popupLoading}
               error={popupError}
@@ -393,7 +403,7 @@ const ProfitOverview = () => {
               onOpenLoan={(r, y) => {
                 // Saved right now (not after the re-render) because this same tap leaves the page
                 const key = `${r.group}|${r.loanId}|${(popup?.rows || []).findIndex((x) => x.group === r.group && x.loanId === r.loanId && x.amount === r.amount)}`;
-                writeMemory({ popupType, popupRow: key, popupScroll: y });
+                writeMemory({ popupType, popupRow: key, popupScroll: y, popupDate: dayDate });
                 setPopupRow(key);
               }}
               onClose={closePopup}

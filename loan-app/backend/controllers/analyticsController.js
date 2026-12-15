@@ -1463,8 +1463,16 @@ const getProfitDetailsToday = asyncHandler(async (req, res, next) => {
   if (!["monthly", "weekly", "daily", "interest"].includes(type)) {
     return next(new ErrorHandler("Invalid loan type", 400));
   }
-  const startDate = normalizeToMidnight(new Date());
-  const endDate = normalizeToEndOfDay(new Date());
+  // Normally TODAY. With ?date=YYYY-MM-DD it is that one day instead (the Profit card's Custom Range when the start
+  // and end date are the same day) - same rules, same day boundaries as the card's own figure for that day.
+  const dateParam = String(req.query.date || "");
+  if (dateParam && (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam) || isNaN(new Date(dateParam)))) {
+    return next(new ErrorHandler("Invalid date", 400));
+  }
+  const dayRef = dateParam ? new Date(dateParam) : new Date();
+  const when = dateParam ? "that day" : "today";
+  const startDate = normalizeToMidnight(dayRef);
+  const endDate = normalizeToEndOfDay(dayRef);
   const inToday = { $gte: startDate, $lte: endDate };
   const rows = [];
   const loanInfo = async (Model, ids, fields) => {
@@ -1478,7 +1486,7 @@ const getProfitDetailsToday = asyncHandler(async (req, res, next) => {
     // Processing fee on loans disbursed today
     const disbursed = await Model.find({ dateLoanDisbursed: inToday, processingFee: { $gt: 0 } }).select("loanNumber customerName processingFee").lean();
     disbursed.forEach((l) =>
-      rows.push({ group: "Processing fees", loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: "Processing fee on the loan given today", amount: l.processingFee }),
+      rows.push({ group: "Processing fees", loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `Processing fee on the loan given ${when}`, amount: l.processingFee }),
     );
 
     // Foreclosure charge + misc fee (+ OD at foreclosure, Vehicle only) on loans foreclosed today
@@ -1489,7 +1497,7 @@ const getProfitDetailsToday = asyncHandler(async (req, res, next) => {
       if (l.miscellaneousFee) parts.push(`misc ₹${Math.round(l.miscellaneousFee).toLocaleString("en-IN")}`);
       if (type === "monthly" && l.odAmount) parts.push(`OD ₹${Math.round(l.odAmount).toLocaleString("en-IN")}`);
       const amount = (l.foreclosureChargeAmount || 0) + (l.miscellaneousFee || 0) + (type === "monthly" ? l.odAmount || 0 : 0);
-      if (amount) rows.push({ group: "Foreclosure charges", loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `Foreclosed today: ${parts.join(" + ")}`, amount });
+      if (amount) rows.push({ group: "Foreclosure charges", loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `Foreclosed ${when}: ${parts.join(" + ")}`, amount });
     });
 
     if (type === "monthly") {
@@ -1501,7 +1509,7 @@ const getProfitDetailsToday = asyncHandler(async (req, res, next) => {
         if (!l) return;
         const rate = l.annualInterestRate || 0;
         rows.push({
-          group: "EMI interest (EMIs fully paid today)",
+          group: `EMI interest (EMIs fully paid ${when})`,
           loanId: String(l._id),
           loanNumber: l.loanNumber,
           customerName: l.customerName,
@@ -1517,7 +1525,7 @@ const getProfitDetailsToday = asyncHandler(async (req, res, next) => {
         const l = odLoans.get(String(e.loanId));
         (e.overdue || []).forEach((o) => {
           if (!l || !o.amount || !o.date || o.date < startDate || o.date > endDate) return;
-          rows.push({ group: "Overdue (OD) collected today", loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `EMI ${e.emiNumber} · ${o.mode || ""}`.trim(), amount: o.amount });
+          rows.push({ group: `Overdue (OD) collected ${when}`, loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `EMI ${e.emiNumber} · ${o.mode || ""}`.trim(), amount: o.amount });
         });
       });
 
@@ -1535,14 +1543,14 @@ const getProfitDetailsToday = asyncHandler(async (req, res, next) => {
     const loans = await loanInfo(InterestLoan, emis.map((e) => e.interestLoanId), "loanNumber customerName");
     emis.forEach((e) => {
       const l = loans.get(String(e.interestLoanId));
-      if (l) rows.push({ group: "Interest EMIs paid today", loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `EMI ${e.emiNumber}`, amount: e.interestAmount || 0 });
+      if (l) rows.push({ group: `Interest EMIs paid ${when}`, loanId: String(l._id), loanNumber: l.loanNumber, customerName: l.customerName, detail: `EMI ${e.emiNumber}`, amount: e.interestAmount || 0 });
     });
   }
 
-  const order = ["EMI interest (EMIs fully paid today)", "Processing fees", "Foreclosure charges", "Overdue (OD) collected today", "Vehicle sale gain / loss", "Interest EMIs paid today"];
+  const order = [`EMI interest (EMIs fully paid ${when})`, "Processing fees", "Foreclosure charges", `Overdue (OD) collected ${when}`, "Vehicle sale gain / loss", `Interest EMIs paid ${when}`];
   rows.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || b.amount - a.amount);
   const total = Math.round(rows.reduce((s, r) => s + r.amount, 0));
-  sendResponse(res, 200, "success", "Today's profit details fetched", null, { type, total, rows: rows.map((r) => ({ ...r, amount: Math.round(r.amount) })) });
+  sendResponse(res, 200, "success", dateParam ? "Profit details fetched" : "Today's profit details fetched", null, { type, total, rows: rows.map((r) => ({ ...r, amount: Math.round(r.amount) })) });
 });
 
 // Kept for 45 seconds per "as of" day (see utils/shortCache.js) so ROI,

@@ -12,7 +12,7 @@ const fullAmount = (n) => `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n || 0)
 // per group and the total at the bottom. Same look as the other loan-list popups; lives on document.body so it carries
 // its own light / dark colours.
 //   rows: [{ group, loanId, loanNumber, customerName, detail, amount }]
-const ProfitDetailPopup = ({ title, subtitle, loading, error, rows, total, editPathFor, markedKey, initialScroll = 0, onScroll, onOpenLoan, onClose }) => {
+const ProfitDetailPopup = ({ title, subtitle, loading, error, rows, total, editPathFor, markedKey, initialScroll = 0, onScroll, onOpenLoan, onClose, dayLabel = "today" }) => {
   const { isDarkMode: isDark } = useUI();
   const listRef = useRef(null);
   const pendingScroll = useRef(initialScroll > 0 ? initialScroll : null);
@@ -84,7 +84,7 @@ const ProfitDetailPopup = ({ title, subtitle, loading, error, rows, total, editP
           ) : error ? (
             <div className="p-8 text-center text-red-500 text-xs font-bold uppercase tracking-tight">{error}</div>
           ) : rows && rows.length === 0 ? (
-            <div className="p-8 text-center text-xs font-bold" style={{ color: pop.muted }}>No profit items today.</div>
+            <div className="p-8 text-center text-xs font-bold" style={{ color: pop.muted }}>No profit items {dayLabel}.</div>
           ) : (
             sections.map((s) => (
               <div key={s.group}>
@@ -118,7 +118,7 @@ const ProfitDetailPopup = ({ title, subtitle, loading, error, rows, total, editP
 
         {rows && !loading && !error && (
           <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ borderTop: `1px solid ${pop.line}`, background: pop.foot }}>
-            <span className="text-xs font-black" style={{ color: pop.text }}>Total profit today</span>
+            <span className="text-xs font-black" style={{ color: pop.text }}>Total profit {dayLabel}</span>
             <span className="text-sm font-black" style={{ color: amountColor(total) }}>{fullAmount(total)}</span>
           </div>
         )}

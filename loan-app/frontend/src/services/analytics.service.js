@@ -30,8 +30,9 @@ export const getProfitStats = async (interval, startDate, endDate) => {
 };
 
 // Profit Overview "Today" option: the items behind a green per-type number (type = monthly | weekly | daily | interest)
-export const getProfitDetailsToday = async (type) => {
-  return await apiHandler(`/api/analytics/profit-details-today?type=${type}`);
+// date (YYYY-MM-DD) is optional: given when a single chosen day (Custom Range with start = end) is shown instead of today
+export const getProfitDetailsToday = async (type, date) => {
+  return await apiHandler(`/api/analytics/profit-details-today?type=${type}${date ? `&date=${date}` : ""}`);
 };
 
 export const getExpenseTrend = async (interval, startDate, endDate) => {
