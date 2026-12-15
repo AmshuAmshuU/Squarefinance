@@ -247,7 +247,7 @@ const registerDevice = asyncHandler(async (req, res, next) => {
   const clip = (v) => String(v || "").slice(0, 80);
 
   for (const { Model, name } of MODELS) {
-    const loan = await Model.findOne({ customerToken: token }).select("_id").lean();
+    const loan = await Model.findOne({ customerToken: token }).select("_id status").lean();
     if (!loan) continue;
     await CustomerDevice.findOneAndUpdate(
       { fcmToken },
@@ -258,7 +258,7 @@ const registerDevice = asyncHandler(async (req, res, next) => {
     if (extra.length) await CustomerDevice.deleteMany({ _id: { $in: extra.map((d) => d._id) } });
     await phoneMonitor.onRegistered(name, loan._id);
     phoneMonitor.maybeSweep();
-    return sendResponse(res, 200, "success", "Registered", null, { registered: true, settings: { intervalMinutes: phoneMonitor.REPORT_INTERVAL_MIN } });
+    return sendResponse(res, 200, "success", "Registered", null, { registered: true, settings: await phoneMonitor.settingsFor(name, loan._id, loan.status) });
   }
   return next(new ErrorHandler("This link is not valid", 404));
 });
@@ -283,7 +283,8 @@ module.exports.registerDevice = registerDevice;
 module.exports.sendTestNotification = sendTestNotification;
 
 // ---------------------------------------------------------------------------
-// PUBLIC: the customer APP reports where the phone is (every 30 min by itself, on "Locate now", or at start).
+// PUBLIC: the customer APP reports where the phone is (by itself every 6 hours, or every 30 min for "For Seizing" and
+// watched loans; also on "Locate now" and at start).
 // Never alerts staff. Updates the loan's "Customer location" when there are coordinates.
 // ---------------------------------------------------------------------------
 const SOURCES = ["interval", "locate", "start"];
@@ -312,7 +313,7 @@ const reportLocation = asyncHandler(async (req, res, next) => {
       deviceModel: clip(b.deviceModel, 60),
     });
     phoneMonitor.maybeSweep();
-    const settings = { intervalMinutes: phoneMonitor.REPORT_INTERVAL_MIN };
+    const settings = await phoneMonitor.settingsFor(name, loan._id, loan.status);
     // Reports without a position are not kept in the location list, except a "Locate now" answer
     // (so staff see WHY there is no position); the reason also shows in the phone events.
     if (!has && b.source !== "locate") return sendResponse(res, 200, "success", "ok", null, { saved: false, settings });
@@ -340,7 +341,7 @@ const reportLocation = asyncHandler(async (req, res, next) => {
   return next(new ErrorHandler("This link is not valid", 404));
 });
 
-// STAFF: the phone's recent location reports, newest first (default 48 = about a day at every 30 min).
+// STAFF: the phone's recent location reports, newest first (default 48 = about a day on close watch).
 const getPhoneLocations = asyncHandler(async (req, res, next) => {
   const { loanModel, loanId } = req.params;
   if (!MODELS.find((m) => m.name === loanModel)) return next(new ErrorHandler("Invalid loan type", 400));
@@ -399,6 +400,7 @@ const setPhoneWatch = asyncHandler(async (req, res, next) => {
     { upsert: true, new: true }
   ).lean();
   await phoneMonitor.recordEvent({ loanModel, loanId, type: on ? "watch_on" : "watch_off", detail: on ? reason : null, by: req.user.name, forceAlert: false });
+  if (on) phoneMonitor.wakeLoan(loanModel, loanId); // switch the phone to the 30-minute rate now, not at its next report
   sendResponse(res, 200, "success", on ? "Watching this phone" : "Stopped watching this phone", null, { watch: w });
 });
 
@@ -457,7 +459,7 @@ const getPhoneHealth = asyncHandler(async (req, res) => {
   }
   const rank = { uninstalled: 0, silent: 1, location_off: 2, permission: 3, no_report: 4, ok: 5 };
   rows.sort((a, b) => (b.watched - a.watched) || (rank[a.status] - rank[b.status]) || String(a.loanNumber).localeCompare(String(b.loanNumber), undefined, { numeric: true }));
-  sendResponse(res, 200, "success", "Phone health", null, { rows, silentAfterHours: Math.round((Number(process.env.PHONE_SILENT_HOURS) || 72)), reportEveryMinutes: phoneMonitor.REPORT_INTERVAL_MIN });
+  sendResponse(res, 200, "success", "Phone health", null, { rows, silentAfterHours: Math.round((Number(process.env.PHONE_SILENT_HOURS) || 72)), reportEveryMinutes: phoneMonitor.NORMAL_INTERVAL_MIN, closeWatchMinutes: phoneMonitor.REPORT_INTERVAL_MIN });
 });
 
 module.exports.getPhoneEvents = getPhoneEvents;

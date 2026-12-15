@@ -11,7 +11,10 @@ const { MODELS } = require("./customerLocation");
 
 const SILENT_AFTER_MS = (Number(process.env.PHONE_SILENT_HOURS) || 72) * 60 * 60 * 1000; // 3 days
 const SWEEP_EVERY_MS = 30 * 60 * 1000;
+// How often a phone reports its location by itself. Close watch ("For Seizing" loans and watched phones): every
+// 30 minutes. Every other loan: every 6 hours. The app picks the number up from each report's answer.
 const REPORT_INTERVAL_MIN = Number(process.env.PHONE_REPORT_INTERVAL_MIN) || 30;
+const NORMAL_INTERVAL_MIN = Number(process.env.PHONE_NORMAL_INTERVAL_MIN) || 360;
 
 const LABEL = {
   silent: "Phone silent for 3 days",
@@ -36,6 +39,74 @@ const loanInfo = async (loanModel, loanId) => {
 };
 
 const isWatched = async (loanModel, loanId) => !!(await PhoneWatch.exists({ loanModel, loanId, on: true }));
+
+// The report rate this loan's phone should use. If anything goes wrong, err on the side of the faster rate.
+async function intervalFor(loanModel, loanId, status) {
+  try {
+    if (status === "For Seizing" || (await isWatched(loanModel, loanId))) return REPORT_INTERVAL_MIN;
+    return NORMAL_INTERVAL_MIN;
+  } catch (err) {
+    return REPORT_INTERVAL_MIN;
+  }
+}
+
+// What the phone is told after every report / registration, and remembered so we know which phones still run slow.
+async function settingsFor(loanModel, loanId, status) {
+  const intervalMinutes = await intervalFor(loanModel, loanId, status);
+  PhoneState.updateOne({ loanModel, loanId }, { $set: { intervalMin: intervalMinutes } }).catch(() => {});
+  return { intervalMinutes };
+}
+
+// Silent "locate" wake-up: the phone reports at once and so learns its new (faster) rate from the answer.
+async function wakeDevices(devices) {
+  if (!devices.length || !fcm.isConfigured()) return 0;
+  const requestId = require("crypto").randomBytes(8).toString("hex");
+  let sent = 0;
+  for (let i = 0; i < devices.length; i += 400) {
+    const chunk = devices.slice(i, i + 400);
+    const res = await fcm.sendDataToTokens(chunk.map((d) => d.fcmToken), { type: "locate", requestId });
+    sent += res.sent;
+    if (res.deadTokens.length) await CustomerDevice.deleteMany({ fcmToken: { $in: res.deadTokens } });
+  }
+  return sent;
+}
+
+// Watching just switched on: do not wait up to 6 hours for the phone's next report.
+async function wakeLoan(loanModel, loanId) {
+  try {
+    await wakeDevices(await CustomerDevice.find({ loanModel, loanId }).select("fcmToken").lean());
+  } catch (err) {
+    console.error("Phone wake failed:", err.message);
+  }
+}
+
+// Phones still on the 6-hour rate whose loan is now "For Seizing" or watched get one wake-up (at most one every 2 hours).
+async function speedUpPhones() {
+  const again = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  const slow = await PhoneState.find({
+    intervalMin: { $gt: REPORT_INTERVAL_MIN },
+    uninstalled: false,
+    $or: [{ speedUpAskedAt: { $exists: false } }, { speedUpAskedAt: { $lt: again } }],
+  }).select("loanModel loanId").lean();
+  if (!slow.length) return 0;
+  const watched = new Set((await PhoneWatch.find({ on: true }).select("loanModel loanId").lean()).map((w) => `${w.loanModel}:${w.loanId}`));
+  const need = [];
+  for (const st of slow) {
+    let hot = watched.has(`${st.loanModel}:${st.loanId}`);
+    if (!hot) {
+      const entry = MODELS.find((m) => m.name === st.loanModel);
+      const loan = entry ? await entry.Model.findById(st.loanId).select("status").lean() : null;
+      hot = loan?.status === "For Seizing";
+    }
+    if (hot) need.push(st);
+  }
+  if (!need.length) return 0;
+  const devices = await CustomerDevice.find({ $or: need.map((n) => ({ loanModel: n.loanModel, loanId: n.loanId })) }).select("fcmToken").lean();
+  const sent = await wakeDevices(devices);
+  await PhoneState.updateMany({ _id: { $in: need.map((n) => n._id) } }, { $set: { speedUpAskedAt: new Date() } });
+  console.log(`[Phone speed-up] ${need.length} loan(s) now on close watch, ${sent} phone(s) woken`);
+  return need.length;
+}
 
 // Push + live update to every active staff member for an alerting event.
 const alertEveryone = async (ev) => {
@@ -166,6 +237,7 @@ async function sweep() {
         }
       }
     }
+    await speedUpPhones();
   } catch (err) {
     console.error("Phone sweep failed:", err.message);
   } finally {
@@ -176,4 +248,4 @@ function maybeSweep() {
   if (Date.now() - lastSweep >= SWEEP_EVERY_MS) sweep();
 }
 
-module.exports = { LABEL, REPORT_INTERVAL_MIN, recordEvent, applyReport, onRegistered, sweep, maybeSweep, isWatched };
+module.exports = { LABEL, REPORT_INTERVAL_MIN, NORMAL_INTERVAL_MIN, intervalFor, settingsFor, wakeLoan, speedUpPhones, recordEvent, applyReport, onRegistered, sweep, maybeSweep, isWatched };

@@ -5,7 +5,7 @@ import { useToast } from "../context/ToastContext";
 import { getPhoneLocations, locatePhoneNow } from "../services/location.service";
 
 // Inside the "Customer app link" card, for loans whose customer has the Android app: where the phone was at
-// its last report (it reports every 30 minutes by itself), "Locate now" (any staff member) and the History list.
+// its last report (it reports by itself every 6 hours, every 30 minutes on "For Seizing" and watched loans), "Locate now" (any staff member) and the History list.
 const when = (d) =>
   d ? new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) : "";
 const ago = (d) => {
@@ -16,7 +16,7 @@ const ago = (d) => {
   const h = Math.floor(m / 60);
   return h < 24 ? `${h} h ${m % 60} min ago` : `${Math.floor(h / 24)} day${h >= 48 ? "s" : ""} ago`;
 };
-const SOURCE = { interval: "Every 30 min", locate: "Locate now", start: "App opened" };
+const SOURCE = { interval: "Scheduled", locate: "Locate now", start: "App opened" };
 const why = (r) =>
   r.permission === "none" ? "Location permission is off on the phone"
     : r.locationOn === false ? "Location is switched off on the phone"

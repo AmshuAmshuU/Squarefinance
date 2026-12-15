@@ -18,6 +18,9 @@ const phoneStateSchema = new mongoose.Schema(
     deviceModel: { type: String },
     silent: { type: Boolean, default: false },
     uninstalled: { type: Boolean, default: false },
+    // How often (minutes) we last told this phone to report, and when we last woke it to switch it to the faster rate.
+    intervalMin: { type: Number },
+    speedUpAskedAt: { type: Date },
   },
   { timestamps: true }
 );
