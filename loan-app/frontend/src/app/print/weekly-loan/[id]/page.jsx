@@ -5,12 +5,13 @@ import AuthGuard from "../../../../components/AuthGuard";
 import { getWeeklyLoanById, getWeeklyLoanEMIs } from "../../../../services/weeklyLoan.service";
 import { getPhoto } from "../../../../services/photo.service";
 
-// The paper record of a WEEKLY loan, printed from the loan page. Half-size
-// (A5 portrait, 148 x 210 mm) because the weekly record book is half the size
-// of the vehicle one. Staff write Paid date / Mode / Signature by hand
+// The paper record of a WEEKLY loan, printed from the loan page. The sheet is
+// half-size (148 x 210 mm, the weekly record book is half the size of the vehicle
+// one) and is printed on an A4 page, pushed right into the TOP-LEFT corner, so only
+// its right and bottom edges have to be cut. Staff write Paid date / Mode / Signature by hand
 // (no OD column - weekly loans never carry OD). Outside /admin on purpose, so
 // no menu, theme or banner gets onto the paper. Drawn 451 x 639 "design pixels"
-// and zoomed up to exactly A5. Same idea as the vehicle sheet: app/print/loan/[id].
+// and zoomed up to exactly 148 mm wide. Same idea as the vehicle sheet: app/print/loan/[id].
 const PAGE_W = 451;
 const PAGE_H = 639;
 const A5_ZOOM = 1.2403;
@@ -40,13 +41,13 @@ const CSS = `
 .lw-page th{background:#e5e7eb;font-weight:700;height:19px;line-height:17px}
 .lw-page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{
-  @page{size:A5;margin:0}
+  @page{size:A4;margin:0}
   html,body{background:#fff!important;margin:0!important;padding:0!important;min-height:0!important}
   body::before,body::after,html::before,html::after{display:none!important}
   body>*:not(.lw-screen):not(:has(.lw-screen)){display:none!important}
   .lw-screen{min-height:0;background:#fff;padding:0}
   .lw-bar{display:none}
-  .lw-page{zoom:${A5_ZOOM};margin:0;box-shadow:none}
+  .lw-page{zoom:${A5_ZOOM};margin:0!important;box-shadow:none}
 }
 `;
 
