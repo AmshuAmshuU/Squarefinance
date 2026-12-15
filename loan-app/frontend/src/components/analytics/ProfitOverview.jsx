@@ -105,6 +105,40 @@ const dipColor = (drop) => {
   return `rgb(${DIP_STOPS[DIP_STOPS.length - 1][1].join(",")})`;
 };
 
+// "What would this range's profit come to in a 30-day month?" - shown very small under the Total.
+//   Today              = amount x 30
+//   3 / 6 months, year = amount / 3, / 6, / 12
+//   everything else    = amount / (days the range really covers) x 30   (7 days = 8 and 30 days = 31 calendar days
+//                        here, because that is what the server totals; this month = days so far; All Time starts
+//                        at the first month that has any profit)
+// Deliberately NOT smoothed: early in a month, or for a single day, it can look much bigger or smaller than the
+// month will end up (Karthik's decision).
+const daysBetweenInclusive = (fromYmd, toYmd) =>
+  Math.round((new Date(`${toYmd}T00:00:00Z`) - new Date(`${fromYmd}T00:00:00Z`)) / 86400000) + 1;
+
+const avgPerMonth = (interval, total, { customDates, trend, today }) => {
+  if (!total) return null;
+  const perDays = (days) => (days > 0 ? (total / days) * 30 : null);
+  switch (interval) {
+    case "today": return total * 30;
+    case "weekly": return perDays(8);
+    case "monthly": return perDays(31);
+    case "3months": return total / 3;
+    case "6months": return total / 6;
+    case "yearly": return total / 12;
+    case "thismonth": return perDays(Number(today.slice(8, 10)));
+    case "custom":
+      return customDates?.start && customDates?.end && customDates.end >= customDates.start
+        ? perDays(daysBetweenInclusive(customDates.start, customDates.end))
+        : null;
+    case "all": {
+      const first = trend?.[0]?.date; // "YYYY-MM" of the first month with profit
+      return first && /^\d{4}-\d{2}$/.test(first) ? perDays(daysBetweenInclusive(`${first}-01`, today)) : null;
+    }
+    default: return null;
+  }
+};
+
 // Value written on top of a bar: 4.8L for lakhs, 15.9K below that
 const shortAmount = (value) => {
   const v = Math.abs(value || 0);
@@ -382,6 +416,12 @@ const ProfitOverview = () => {
               </tr>
             </tfoot>
           </table>
+          {!loading && (() => {
+            const avg = avgPerMonth(interval, data?.totalProfit, { customDates, trend: data?.trend, today: getTodayIST() });
+            return avg === null ? null : (
+              <p className="text-right text-[9px] font-semibold text-slate-400 mt-0.5">(Avg {shortAmount(avg)} per month)</p>
+            );
+          })()}
           {error && (
             <p className="text-[9px] text-red-500 mt-2 font-bold uppercase tracking-tight">
               {error}
