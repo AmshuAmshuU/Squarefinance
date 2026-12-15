@@ -139,11 +139,6 @@ const WeeklyRecordPage = () => {
               <div>
                 <b>EMI:</b> {inr(loan.emiAmount)} &nbsp;&nbsp; <b>Tenure:</b> {loan.totalEmis} weeks
               </div>
-              {loan.address && (
-                <div>
-                  <b>Address:</b> {loan.address}
-                </div>
-              )}
               {(loan.guarantorName || list(loan.guarantorMobileNumbers)) && (
                 <div>
                   <b>Guarantor:</b> {loan.guarantorName} {list(loan.guarantorMobileNumbers)}
