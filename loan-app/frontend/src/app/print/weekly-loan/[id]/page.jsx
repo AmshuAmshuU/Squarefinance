@@ -7,7 +7,7 @@ import { getPhoto } from "../../../../services/photo.service";
 
 // The paper record of a WEEKLY loan, printed from the loan page. Half-size
 // (A5 portrait, 148 x 210 mm) because the weekly record book is half the size
-// of the vehicle one. Staff write Paid date / Mode / Signature and notes by hand
+// of the vehicle one. Staff write Paid date / Mode / Signature by hand
 // (no OD column - weekly loans never carry OD). Outside /admin on purpose, so
 // no menu, theme or banner gets onto the paper. Drawn 451 x 639 "design pixels"
 // and zoomed up to exactly A5. Same idea as the vehicle sheet: app/print/loan/[id].
@@ -38,8 +38,6 @@ const CSS = `
 .lw-page table{border-collapse:collapse;font-size:11px;table-layout:fixed;width:100%;margin-top:10px;flex:none}
 .lw-page th,.lw-page td{border:1px solid #111;padding:0 4px;height:var(--lw-row);line-height:calc(var(--lw-row) - 1.5px);white-space:nowrap;overflow:hidden;text-align:center;color:#111}
 .lw-page th{background:#e5e7eb;font-weight:700;height:19px;line-height:17px}
-.lw-notes{flex:1;border:1px solid #111;margin-top:10px;display:flex;flex-direction:column;min-height:30px}
-.lw-notes div{font-size:11px;font-weight:700;padding:2px 6px;border-bottom:1px solid #111;background:#e5e7eb;line-height:17px;text-align:center}
 .lw-page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{
   @page{size:A5;margin:0}
@@ -191,9 +189,6 @@ const WeeklyRecordPage = () => {
               ))}
             </tbody>
           </table>
-          <div className="lw-notes">
-            <div>NOTES</div>
-          </div>
         </div>
       </div>
     );
