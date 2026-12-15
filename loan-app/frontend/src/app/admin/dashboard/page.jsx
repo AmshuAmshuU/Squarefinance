@@ -70,20 +70,10 @@ const DashboardPage = () => {
           <main className="py-8 px-4 sm:px-8">
             <div className="max-w-6xl mx-auto">
               {/* Header Section */}
-              <div className="mb-10 text-center sm:text-left">
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50 rounded-full mb-4">
-                  <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse"></span>
-                  <span className="text-[10px] font-black text-primary uppercase tracking-widest">
-                    System Operational
-                  </span>
-                </div>
-                <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mb-3">
+              <div className="mb-4 text-center sm:text-left">
+                <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
                   System Dashboard
                 </h1>
-                <p className="text-secondary font-medium text-base sm:text-lg max-w-2xl">
-                  Monitoring internal operations. Your session is secured with
-                  enterprise-grade encryption.
-                </p>
               </div>
 
               {/* Followup Accountability */}

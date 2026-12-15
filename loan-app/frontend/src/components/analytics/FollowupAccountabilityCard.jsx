@@ -158,11 +158,8 @@ const FollowupAccountabilityCard = () => {
 
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-100/50 overflow-hidden">
-      <div className="p-6 border-b border-slate-100 bg-slate-50/30">
+      <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/30">
         <h3 className="text-lg font-black text-slate-900 tracking-tight">Followup Accountability</h3>
-        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
-          Who needs a call today, and who&apos;s been missed
-        </p>
       </div>
 
       {loading ? (
@@ -177,35 +174,35 @@ const FollowupAccountabilityCard = () => {
           <div className="grid grid-cols-2 divide-x divide-slate-100">
             <button
               onClick={() => toggleTab("today")}
-              className={`p-6 text-left transition-colors flex flex-col justify-start ${activeTab === "today" ? "bg-blue-50" : "hover:bg-slate-50"}`}
+              className={`px-3 py-2.5 text-left transition-colors flex flex-col justify-start ${activeTab === "today" ? "bg-blue-50" : "hover:bg-slate-50"}`}
             >
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
                   <PhoneCall className="w-4 h-4" />
                 </div>
+                <p className="text-2xl font-black text-slate-900 leading-none">{data.today.count}</p>
                 <ChevronDown
-                  className={`w-4 h-4 text-slate-300 transition-transform ${activeTab === "today" ? "rotate-180" : ""}`}
+                  className={`w-4 h-4 ml-auto text-slate-300 transition-transform ${activeTab === "today" ? "rotate-180" : ""}`}
                 />
               </div>
-              <p className="text-2xl font-black text-slate-900">{data.today.count}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Followups today</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Followups today</p>
               {renderTotal("today")}
             </button>
 
             <button
               onClick={() => toggleTab("stale")}
-              className={`p-6 text-left transition-colors flex flex-col justify-start ${activeTab === "stale" ? "bg-red-50" : "hover:bg-slate-50"}`}
+              className={`px-3 py-2.5 text-left transition-colors flex flex-col justify-start ${activeTab === "stale" ? "bg-red-50" : "hover:bg-slate-50"}`}
             >
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-red-50 text-red-600">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
+                <p className="text-2xl font-black text-slate-900 leading-none">{data.stale.count}</p>
                 <ChevronDown
-                  className={`w-4 h-4 text-slate-300 transition-transform ${activeTab === "stale" ? "rotate-180" : ""}`}
+                  className={`w-4 h-4 ml-auto text-slate-300 transition-transform ${activeTab === "stale" ? "rotate-180" : ""}`}
                 />
               </div>
-              <p className="text-2xl font-black text-slate-900">{data.stale.count}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Old followups pending</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Old followups pending</p>
               {renderTotal("stale")}
             </button>
           </div>
@@ -219,7 +216,7 @@ const FollowupAccountabilityCard = () => {
                   </p>
                 </div>
               ) : (
-                <div ref={listBoxRef} onScroll={onListScroll} className="overflow-x-auto max-h-80 overflow-y-auto">
+                <div ref={listBoxRef} onScroll={onListScroll} className="overflow-x-auto max-h-[480px] overflow-y-auto">
                   <table className="w-full text-left">
                     <thead className="sticky top-0 bg-white">
                       <tr className="border-b border-slate-100">
