@@ -2306,6 +2306,8 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
             pendingEmis: pendingEmisExpr,
             dueTodayEmis: dueTodayEmisExpr,
             tenureOver: tenureOverField,
+            // Amber circled F: the loan is under "For Seizing" (only Vehicle loans can be)
+            forSeizing: { $eq: ["$status", "For Seizing"] },
             // Display-only helper for the Pending column: everything the customer owes right now -
             // every not-fully-paid EMI due today or earlier, minus part-payments (Karthik, 2026-10-27:
             // today's EMI counts too, so the number staff quote on a call includes it).
@@ -2349,6 +2351,7 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
                   pendingEmis: 1,
                   dueTodayEmis: 1,
                   tenureOver: 1,
+                  forSeizing: 1,
                   totalDueNow: 1,
                   customerPhoto: 1,
                   // vehicle number is shown under the name on the dashboard (Vehicle loans only - the other
@@ -2369,6 +2372,7 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
                   clientResponse: 1,
                   pendingEmis: 1,
                   tenureOver: 1,
+                  forSeizing: 1,
                   totalDueNow: 1,
                   customerPhoto: 1,
                   // vehicle number is shown under the name on the dashboard (Vehicle loans only - the other

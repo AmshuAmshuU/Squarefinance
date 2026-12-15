@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import TenureOverMark from "../TenureOverMark";
+import ForSeizingMark from "../ForSeizingMark";
 import { getFollowupDashboardSummary } from "../../services/loan.service";
 import { PhoneCall, AlertTriangle, Loader2, ChevronDown, Pencil } from "lucide-react";
 import ContactActionMenu from "../ContactActionMenu";
@@ -242,6 +243,7 @@ const FollowupAccountabilityCard = () => {
                                 {item.loanNumber}
                               </Link>
                               <TenureOverMark show={item.tenureOver} />
+                              <ForSeizingMark show={item.forSeizing} />
                             </div>
                             <p className="text-[10px] font-bold text-slate-500 mt-0.5 max-w-[110px] truncate">
                               {item.customerName || "-"}
