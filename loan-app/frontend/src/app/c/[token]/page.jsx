@@ -11,10 +11,6 @@ const OFFICE_PHONE = "9900900007";
 // The number customers type into their UPI payment apps (shown under the QR code in the Payment card)
 const PAYMENT_NUMBER = "9900900007";
 const PAYMENT_NUMBER_SHOWN = "99009 00007";
-// Tapping the UPI ID opens Android's own list of the UPI apps installed on the phone (Google Pay, PhonePe, Paytm...)
-// with the payee already filled in. No amount on purpose - the customer enters it in his own app.
-const UPI_ID = "purus.chandu-4@okaxis";
-const UPI_LINK = `upi://pay?pa=${UPI_ID}&pn=Square%20Finance&cu=INR`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // "2026-09-28" -> "28 Sep 2026" (always with the year)
@@ -180,7 +176,6 @@ const PhotoTile = ({ url, small }) => {
 // "Payment": the company's payment QR code (tap = big) and the number to type in a UPI app (tap = call). Not shown on closed loans.
 const PaymentCard = () => {
   const [big, setBig] = useState(false);
-  const [copied, setCopied] = useState(false);
   return (
     <div className="self-start rounded-xl border-2 border-green-600 bg-green-50 px-1.5 py-2 text-center">
       <p className="text-[12px] font-bold mb-1">Payment</p>
@@ -191,10 +186,7 @@ const PaymentCard = () => {
         onClick={() => setBig(true)}
         style={{ width: 104, height: 104, objectFit: "contain", display: "block", margin: "0 auto", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, cursor: "zoom-in" }}
       />
-      <a href={UPI_LINK} className="block text-[10px] font-bold mt-1 underline" style={{ color: "#1d4ed8", overflowWrap: "anywhere" }}>
-        {UPI_ID}
-      </a>
-      <a href={`tel:${PAYMENT_NUMBER}`} className="block text-[16px] font-bold tracking-wide mt-1" style={{ color: "inherit", textDecoration: "none" }}>
+      <a href={`tel:${PAYMENT_NUMBER}`} className="block text-[16px] font-bold tracking-wide mt-1.5" style={{ color: "inherit", textDecoration: "none" }}>
         {PAYMENT_NUMBER_SHOWN}
       </a>
       {big && (
@@ -203,14 +195,6 @@ const PaymentCard = () => {
             <p className="text-[14px] font-bold mb-2">Payment</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/payment-qr.jpg" alt="Payment QR code" style={{ width: "100%", maxWidth: 230, margin: "0 auto", display: "block", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6 }} />
-            <a href={UPI_LINK} className="block text-[15px] font-bold mt-2 underline" style={{ color: "#1d4ed8", overflowWrap: "anywhere" }}>{UPI_ID}</a>
-            <button
-              type="button"
-              onClick={() => { try { navigator.clipboard.writeText(UPI_ID); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch (e) { /* no clipboard */ } }}
-              className="mt-1 rounded-md border border-slate-300 px-3 py-1 text-[12px] font-bold text-slate-700"
-            >
-              {copied ? "Copied" : "Copy UPI ID"}
-            </button>
             <a href={`tel:${PAYMENT_NUMBER}`} className="block text-[20px] font-bold tracking-wide mt-2" style={{ color: "inherit", textDecoration: "none" }}>{PAYMENT_NUMBER_SHOWN}</a>
             <button type="button" onClick={() => setBig(false)} className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-[13px] font-bold text-slate-700">Close</button>
           </div>
