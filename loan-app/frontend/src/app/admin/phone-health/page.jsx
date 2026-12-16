@@ -47,6 +47,15 @@ const PhoneHealthPage = () => {
   const c = isDarkMode
     ? { bg: "#0f172a", card: "#1e293b", border: "rgba(255,255,255,0.1)", text: "#f1f5f9", muted: "#94a3b8" }
     : { bg: "#f8fafc", card: "#ffffff", border: "#e2e8f0", text: "#0f172a", muted: "#64748b" };
+  // Closed loans are not shown on this page - neither as phones nor in the alerts box below
+  const closed = new Set(data?.closedLoanIds || []);
+  const shownAlerts = alerts.filter((a) => !closed.has(String(a.loanId)));
+  const hiddenAlertIds = data?.closedAlertIds || [];
+  const shownCount = Math.max(0, count - hiddenAlertIds.length);
+  const clearHidden = async () => {
+    await Promise.all(hiddenAlertIds.map((id) => markSeen(id)));
+    load();
+  };
   const rows = (data?.rows || []).filter((r) => filter === "all" || (filter === "watched" ? r.watched : r.status !== "ok"));
 
   return (
@@ -62,13 +71,13 @@ const PhoneHealthPage = () => {
               Red alerts come only for watched phones and for an uninstalled app.
             </p>
 
-            {count > 0 && (
+            {data && shownCount > 0 && (
               <div style={{ background: c.card, border: "1px solid #fca5a5", borderRadius: 14, padding: 12, marginBottom: 14 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 900, color: "#b91c1c" }}>Your unseen phone alerts ({count})</span>
+                  <span style={{ fontSize: 13, fontWeight: 900, color: "#b91c1c" }}>Your unseen phone alerts ({shownCount})</span>
                   <button type="button" onClick={markAllSeen} style={{ fontSize: 11, fontWeight: 800, border: "none", background: "transparent", color: c.muted, cursor: "pointer" }}>Mark all seen</button>
                 </div>
-                {alerts.map((a) => (
+                {shownAlerts.map((a) => (
                   <div key={a._id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", padding: "6px 0", borderTop: `1px solid ${c.border}` }}>
                     <div style={{ fontSize: 12, color: c.text }}>
                       <b>{a.label}</b> · Loan {a.loanNumber} · {a.customerName}
@@ -81,6 +90,17 @@ const PhoneHealthPage = () => {
                   </div>
                 ))}
               </div>
+            )}
+
+            {/* So the red number in the menu can still be cleared when it comes from a closed loan */}
+            {hiddenAlertIds.length > 0 && (
+              <p style={{ fontSize: 11, color: c.muted, margin: "0 0 10px" }}>
+                {hiddenAlertIds.length} unseen alert{hiddenAlertIds.length === 1 ? "" : "s"} about closed loans not shown.{" "}
+                <button type="button" onClick={clearHidden}
+                  style={{ fontSize: 11, fontWeight: 800, border: "none", background: "transparent", color: "#2563eb", cursor: "pointer", padding: 0 }}>
+                  Mark seen
+                </button>
+              </p>
             )}
 
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>

@@ -444,10 +444,16 @@ const getPhoneHealth = asyncHandler(async (req, res) => {
   const stateBy = new Map(states.map((s) => [key(s.loanModel, s.loanId), s]));
   const watchBy = new Map(watches.map((w) => [key(w.loanModel, w.loanId), w]));
   const rows = [];
+  const closedLoanIds = [];
   for (const { loanModel, loanId } of all.values()) {
     const entry = MODELS.find((m) => m.name === loanModel);
     const loan = entry ? await entry.Model.findById(loanId).select("loanNumber customerName status vehicleNumber").lean() : null;
     if (!loan) continue;
+    // Closed loans are left off this page altogether, problem or not (their phone details stay on the loan's own page)
+    if (loan.status === "Closed") {
+      closedLoanIds.push(String(loanId));
+      continue;
+    }
     const st = stateBy.get(key(loanModel, loanId)) || {};
     const w = watchBy.get(key(loanModel, loanId));
     const status = st.uninstalled ? "uninstalled" : st.silent ? "silent" : st.locationOn === false ? "location_off" : st.permission && st.permission !== "always" ? "permission" : st.lastReportAt ? "ok" : "no_report";
@@ -459,7 +465,9 @@ const getPhoneHealth = asyncHandler(async (req, res) => {
   }
   const rank = { uninstalled: 0, silent: 1, location_off: 2, permission: 3, no_report: 4, ok: 5 };
   rows.sort((a, b) => (b.watched - a.watched) || (rank[a.status] - rank[b.status]) || String(a.loanNumber).localeCompare(String(b.loanNumber), undefined, { numeric: true }));
-  sendResponse(res, 200, "success", "Phone health", null, { rows, silentAfterHours: Math.round((Number(process.env.PHONE_SILENT_HOURS) || 72)), reportEveryMinutes: phoneMonitor.NORMAL_INTERVAL_MIN, closeWatchMinutes: phoneMonitor.REPORT_INTERVAL_MIN });
+  // This person's unseen red alerts that belong to closed loans (the page leaves them out of its count)
+  const closedAlerts = closedLoanIds.length ? await PhoneEvent.find({ ...unseenAlerts(req.user._id), loanId: { $in: closedLoanIds } }).select("_id").lean() : [];
+  sendResponse(res, 200, "success", "Phone health", null, { closedAlertIds: closedAlerts.map((a) => String(a._id)), rows, silentAfterHours: Math.round((Number(process.env.PHONE_SILENT_HOURS) || 72)), reportEveryMinutes: phoneMonitor.NORMAL_INTERVAL_MIN, closeWatchMinutes: phoneMonitor.REPORT_INTERVAL_MIN, closedLoanIds });
 });
 
 module.exports.getPhoneEvents = getPhoneEvents;
