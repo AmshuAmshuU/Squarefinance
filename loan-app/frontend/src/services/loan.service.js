@@ -101,6 +101,11 @@ export const changeFollowupStatus = async (id, status, notice) => {
   });
 };
 
+// Dashboard search: loans where this mobile number (full or part, 4+ digits) is the customer's or a guarantor's
+export const searchLoansByMobile = async (q) => {
+  return await apiHandler(`/api/loans/search-mobile?q=${encodeURIComponent(q)}`, { method: "GET" });
+};
+
 export const getFollowupDashboardSummary = async () => {
   return await apiHandler("/api/loans/followup-summary", {
     method: "GET",

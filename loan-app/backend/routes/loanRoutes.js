@@ -89,6 +89,8 @@ router.get(
 );
 router.get("/followups", getFollowupLoans);
 router.get("/followup-summary", getFollowupDashboardSummary);
+// Dashboard search by mobile number (customer or guarantor), all loan types the person may view
+router.get("/search-mobile", require("../controllers/mobileSearchController").searchByMobile);
 // Status pill on the follow-up lists (Vehicle loans, Active <-> For Seizing): same edit permission as the loan page
 router.patch(
   "/followup-status/:id",

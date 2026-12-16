@@ -5,6 +5,7 @@ import Sidebar from "../../../components/Sidebar";
 import FollowupAccountabilityCard from "../../../components/analytics/FollowupAccountabilityCard";
 import RtoWorkAccountabilityCard from "../../../components/analytics/RtoWorkAccountabilityCard";
 import TodayCollectionCard from "../../../components/analytics/TodayCollectionCard";
+import MobileSearch from "../../../components/MobileSearch";
 import { useUI } from "../../../context/UIContext";
 
 const DashboardPage = () => {
@@ -70,10 +71,11 @@ const DashboardPage = () => {
           <main className="py-8 px-4 sm:px-8">
             <div className="max-w-6xl mx-auto">
               {/* Header Section */}
-              <div className="mb-4 text-center sm:text-left">
+              <div className="mb-4 flex items-center justify-center sm:justify-start gap-3">
                 <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
                   System Dashboard
                 </h1>
+                <MobileSearch />
               </div>
 
               {/* Followup Accountability */}
