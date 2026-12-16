@@ -2419,9 +2419,13 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
         };
       };
       const attachType = (list) => (list || []).map((l) => ({ ...attachPendingSummary(l), loanType }));
+      // Within each loan type the list runs in loan-number order (1, 2, ... 10 / W1, W2, ... W10 / M5 (G), M6 (G)),
+      // so staff can split the calling by number ranges. The types themselves stay Vehicle, Weekly, Daily, Interest.
+      const byLoanNumber = (x, y) =>
+        String(x.loanNumber).trim().localeCompare(String(y.loanNumber).trim(), undefined, { numeric: true, sensitivity: "base" });
       return {
-        today: attachType(result?.today),
-        stale: attachType(result?.stale),
+        today: attachType(result?.today).sort(byLoanNumber),
+        stale: attachType(result?.stale).sort(byLoanNumber),
       };
     }),
   );
