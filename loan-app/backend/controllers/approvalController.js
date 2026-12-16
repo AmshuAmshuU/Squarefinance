@@ -422,6 +422,11 @@ const processApproval = asyncHandler(async (req, res, next) => {
           collectedBy: approval.requestedBy,
         });
       }
+    } else if (requestType === "LOAN_EDIT" && requestedData?.statusChange) {
+      // A status change asked for from the dashboard follow-up pill
+      const { applyStatusChange } = require("../utils/loanStatusChange");
+      const done = await applyStatusChange(targetId, requestedData.statusChange.to, approval.requestedBy);
+      if (!done) return next(new ErrorHandler("This loan no longer exists, so the status can't be changed", 404));
     } else if (requestType === "LOAN_EDIT") {
       // Apply the approved changes to the loan document
       const { newValues } = approval.requestedData || {};

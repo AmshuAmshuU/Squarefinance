@@ -2352,6 +2352,7 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
                   dueTodayEmis: 1,
                   tenureOver: 1,
                   forSeizing: 1,
+                  status: 1,
                   totalDueNow: 1,
                   customerPhoto: 1,
                   // vehicle number is shown under the name on the dashboard (Vehicle loans only - the other
@@ -2373,6 +2374,7 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
                   pendingEmis: 1,
                   tenureOver: 1,
                   forSeizing: 1,
+                  status: 1,
                   totalDueNow: 1,
                   customerPhoto: 1,
                   // vehicle number is shown under the name on the dashboard (Vehicle loans only - the other
@@ -2424,6 +2426,15 @@ const getFollowupDashboardSummary = asyncHandler(async (req, res, next) => {
 
   const today = await attachCallRecords(results.flatMap((r) => r.today));
   const stale = await attachCallRecords(results.flatMap((r) => r.stale));
+
+  // Loans whose status change is still waiting for approval show "Waiting" on their status pill
+  const { pendingStatusRequests } = require("../utils/loanStatusChange");
+  const waiting = new Set(
+    (await pendingStatusRequests(require("../models/Approval"), [...today, ...stale].map((i) => i._id))).map((a) => String(a.targetId)),
+  );
+  [...today, ...stale].forEach((i) => {
+    i.statusPending = waiting.has(String(i._id));
+  });
 
   sendResponse(res, 200, "success", "Followup dashboard summary fetched successfully", null, {
     today: { count: today.length, items: today },

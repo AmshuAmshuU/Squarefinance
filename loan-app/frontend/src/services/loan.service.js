@@ -92,6 +92,15 @@ export const getFollowupLoans = async (params = {}) => {
   );
 };
 
+// Status pill on the dashboard follow-up lists: a Vehicle loan, "Active" or "For Seizing".
+// `notice` only for "For Seizing" (what the seizing-notice pop-up returns).
+export const changeFollowupStatus = async (id, status, notice) => {
+  return await apiHandler(`/api/loans/followup-status/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, ...(notice && { notice }) }),
+  });
+};
+
 export const getFollowupDashboardSummary = async () => {
   return await apiHandler("/api/loans/followup-summary", {
     method: "GET",

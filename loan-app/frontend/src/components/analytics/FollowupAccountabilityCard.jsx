@@ -3,7 +3,12 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import TenureOverMark from "../TenureOverMark";
 import ForSeizingMark from "../ForSeizingMark";
-import { getFollowupDashboardSummary } from "../../services/loan.service";
+import { getFollowupDashboardSummary, changeFollowupStatus } from "../../services/loan.service";
+import FollowupStatusPill from "../FollowupStatusPill";
+import ConfirmationModal from "../ConfirmationModal";
+import SeizingNoticePopup from "../SeizingNoticePopup";
+import { useToast } from "../../context/ToastContext";
+import { getUserFromToken } from "../../utils/auth";
 import { PhoneCall, AlertTriangle, Loader2, ChevronDown, Pencil } from "lucide-react";
 import ContactActionMenu from "../ContactActionMenu";
 import FollowupEditModal from "../FollowupEditModal";
@@ -60,9 +65,10 @@ const FollowupAccountabilityCard = () => {
   const [activeContactMenu, setActiveContactMenu] = useState(null); // { number, name, type, x, y }
   const [editingLoan, setEditingLoan] = useState(null);
 
-  const fetchSummary = useCallback(async () => {
+  // quiet = refresh the rows in place (after a status change) without the list closing or jumping
+  const fetchSummary = useCallback(async (quiet = false) => {
     try {
-      setLoading(true);
+      if (quiet !== true) setLoading(true);
       const res = await getFollowupDashboardSummary();
       if (res.data) {
         setData(res.data);
@@ -93,6 +99,30 @@ const FollowupAccountabilityCard = () => {
     }));
   }, []);
   useCallRecordEvents(patchCallRecord);
+
+  // Status pill: same rules as the loan page - a confirm step, the customer notice before "For Seizing",
+  // and (for everyone except the Super Admin) an approval request. The server enforces all of it.
+  const { showToast } = useToast();
+  const [statusAsk, setStatusAsk] = useState(null); // { item, to }
+  const [noticeAsk, setNoticeAsk] = useState(null); // the row being marked For Seizing
+  const [noticeBusy, setNoticeBusy] = useState(false);
+  const isSuperAdmin = getUserFromToken()?.role === "SUPER_ADMIN";
+  const pickStatus = (item, to) => {
+    if (to === null) return showToast("A status change for this loan is waiting for Super Admin approval", "info");
+    if (to === "For Seizing") return setNoticeAsk(item);
+    setStatusAsk({ item, to });
+  };
+  const applyStatus = async (item, to, notice) => {
+    try {
+      const res = await changeFollowupStatus(item._id, to, notice);
+      showToast(res.message || "Done", "success");
+      await fetchSummary(true);
+      return true;
+    } catch (err) {
+      showToast(err.message || "Could not change the status", "error");
+      return false;
+    }
+  };
 
   const toggleTab = (tab) => {
     // a different list starts at the top
@@ -236,7 +266,7 @@ const FollowupAccountabilityCard = () => {
                                 80px, Photo 47px), so the photo ends flush with the card's right edge. 100vw - 272px = screen
                                 width minus page margins, those three columns and this cell's own padding. */}
                             <div className="w-[max(96px,calc(100vw-272px))] sm:w-auto">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-[3px] sm:gap-1.5">
                                 <Link
                                   href={`${LOAN_TYPE_ROUTES[item.loanType] || "/admin/loans/edit"}/${item._id}`}
                                   className="text-xs font-black text-primary group-hover:underline"
@@ -245,6 +275,9 @@ const FollowupAccountabilityCard = () => {
                                 </Link>
                                 <TenureOverMark show={item.tenureOver} />
                                 <ForSeizingMark show={item.forSeizing} />
+                                {item.loanType === "Vehicle" && (
+                                  <FollowupStatusPill status={item.status} waiting={item.statusPending} onPick={(to) => pickStatus(item, to)} />
+                                )}
                               </div>
                               <p className="text-[10px] font-bold text-slate-500 mt-0.5 sm:max-w-[110px] truncate">
                                 {item.customerName || "-"}
@@ -362,6 +395,34 @@ const FollowupAccountabilityCard = () => {
         onClose={() => setActiveContactMenu(null)}
       />
 
+      <ConfirmationModal
+        isOpen={!!statusAsk}
+        title="Change status?"
+        message={
+          statusAsk
+            ? `Loan ${statusAsk.item.loanNumber}: ${statusAsk.item.status} → ${statusAsk.to}.${isSuperAdmin ? "" : " This goes to the Super Admin for approval."}`
+            : ""
+        }
+        onClose={() => setStatusAsk(null)}
+        onConfirm={() => {
+          const { item, to } = statusAsk;
+          setStatusAsk(null);
+          applyStatus(item, to);
+        }}
+      />
+      {noticeAsk && (
+        <SeizingNoticePopup
+          loan={{ customerName: noticeAsk.customerName, vehicleNumber: noticeAsk.vehicleNumber, mobileNumbers: noticeAsk.mobileNumbers }}
+          confirming={noticeBusy}
+          onClose={() => setNoticeAsk(null)}
+          onConfirm={async (notice) => {
+            setNoticeBusy(true);
+            await applyStatus(noticeAsk, "For Seizing", notice);
+            setNoticeBusy(false);
+            setNoticeAsk(null);
+          }}
+        />
+      )}
       {editingLoan && (
         <FollowupEditModal
           loan={editingLoan}

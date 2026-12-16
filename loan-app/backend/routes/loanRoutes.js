@@ -89,6 +89,13 @@ router.get(
 );
 router.get("/followups", getFollowupLoans);
 router.get("/followup-summary", getFollowupDashboardSummary);
+// Status pill on the follow-up lists (Vehicle loans, Active <-> For Seizing): same edit permission as the loan page
+router.patch(
+  "/followup-status/:id",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "EMPLOYEE"),
+  authorizePermissions("loans.edit"),
+  require("../controllers/followupStatusController").changeFollowupStatus,
+);
 router.get("/rto-work-summary", getRtoWorkDashboardSummary);
 router.get("/today-collection-summary", getTodayCollectionSummary);
 router.get("/today-collection-paid", getTodayCollectionPaid);
