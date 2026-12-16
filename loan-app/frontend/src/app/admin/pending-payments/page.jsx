@@ -16,6 +16,7 @@ import Pagination from "../../../components/Pagination";
 import { useToast } from "../../../context/ToastContext";
 import Link from "next/link";
 import TenureOverMark from "../../../components/TenureOverMark";
+import ForSeizingMark from "../../../components/ForSeizingMark";
 import TableActionMenu from "../../../components/TableActionMenu";
 import ConfirmationModal from "../../../components/ConfirmationModal";
 import SeizingNoticePopup from "../../../components/SeizingNoticePopup";
@@ -458,6 +459,7 @@ const PendingPaymentsPage = () => {
                                   {item.loanNumber}
                                 </Link>
                                 <TenureOverMark show={item.tenureOver} />
+                                <ForSeizingMark show={item.forSeizing} />
                               </div>
                               <span className="line-clamp-2 mt-0.5 font-black text-slate-900 text-xs uppercase tracking-tight leading-tight break-words">
                                 {item.customerName}

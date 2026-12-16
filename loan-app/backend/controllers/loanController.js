@@ -1595,6 +1595,8 @@ const getPendingPayments = asyncHandler(async (req, res, next) => {
               : ["WeeklyLoan", "DailyLoan"].includes(modelName)
                 ? tenureOverExpr({ $size: "$pendingEmisList" })
                 : { $literal: false },
+          // Amber circled F: the loan is under "For Seizing" (only Vehicle loans can be)
+          forSeizing: { $eq: ["$status", "For Seizing"] },
           // The loan's regular EMI: monthlyEMI (Vehicle), emiAmount (Weekly/
           // Daily), else the earliest pending EMI's own amount / interest (Interest
           // loans have no fixed EMI on the loan itself).
