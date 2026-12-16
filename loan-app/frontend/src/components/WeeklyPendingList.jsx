@@ -284,7 +284,7 @@ const WeeklyPendingList = () => {
                   >
                     <td className="px-6 py-5 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <Link
+                        <Link prefetch={false}
                           href={`/admin/weekly-loans/edit/${item.loanId}`}
                           className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline"
                         >

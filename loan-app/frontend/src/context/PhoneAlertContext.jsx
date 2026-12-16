@@ -30,7 +30,7 @@ const Banner = ({ items, count, markSeen }) => {
           Loan {u.loanNumber || "-"} · {u.customerName || "-"} · {whenIST(u.at)}{u.detail ? ` · ${u.detail}` : ""}
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-          <Link href={loanPathFor(u.loanModel, u.loanId)} style={{ fontSize: 11, fontWeight: 800, padding: "6px 10px", borderRadius: 8, background: "#fff", color: "#7f1d1d", textDecoration: "none" }}>Open loan</Link>
+          <Link prefetch={false} href={loanPathFor(u.loanModel, u.loanId)} style={{ fontSize: 11, fontWeight: 800, padding: "6px 10px", borderRadius: 8, background: "#fff", color: "#7f1d1d", textDecoration: "none" }}>Open loan</Link>
           <button type="button" onClick={() => markSeen(u._id)} style={{ fontSize: 11, fontWeight: 800, padding: "6px 10px", borderRadius: 8, border: "none", background: "rgba(255,255,255,0.2)", color: "#fff", cursor: "pointer" }}>Seen</button>
         </div>
       </div>

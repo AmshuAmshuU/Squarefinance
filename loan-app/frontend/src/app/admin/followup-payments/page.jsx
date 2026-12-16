@@ -478,7 +478,7 @@ const FollowupPaymentsPage = () => {
                             }`}
                           >
                             <td className="px-3 py-3 whitespace-nowrap">
-                              <Link
+                              <Link prefetch={false}
                                 href={getLoanDetailPath(item)}
                                 className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline"
                               >

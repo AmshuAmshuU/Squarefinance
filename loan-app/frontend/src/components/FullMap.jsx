@@ -323,7 +323,7 @@ const FullMap = () => {
       <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 900 }}>
-            <Link href={loanPathFor(selPin.loanModel, selPin.loanId)} style={{ color: c.link, textDecoration: "underline" }}>{selPin.loanNumber}</Link> · {selPin.customerName}
+            <Link prefetch={false} href={loanPathFor(selPin.loanModel, selPin.loanId)} style={{ color: c.link, textDecoration: "underline" }}>{selPin.loanNumber}</Link> · {selPin.customerName}
           </div>
           <div style={{ marginTop: 3, display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center", color: c.muted }}>
             {selPin.vehicleNumber && <i>({selPin.vehicleNumber})</i>}

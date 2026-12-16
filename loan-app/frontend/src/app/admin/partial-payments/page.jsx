@@ -408,7 +408,7 @@ const PartialPaymentsPage = () => {
                             }`}
                           >
                             <td className="px-6 py-5 whitespace-nowrap">
-                              <Link
+                              <Link prefetch={false}
                                 href={`/admin/pending-payments/view/${item.earliestEmiId}?from=partial`}
                                 className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline"
                               >

@@ -267,7 +267,7 @@ const FollowupAccountabilityCard = () => {
                                 width minus page margins, those three columns and this cell's own padding. */}
                             <div className="w-[max(96px,calc(100vw-272px))] sm:w-auto">
                               <div className="flex items-center gap-[3px] sm:gap-1.5">
-                                <Link
+                                <Link prefetch={false}
                                   href={`${LOAN_TYPE_ROUTES[item.loanType] || "/admin/loans/edit"}/${item._id}`}
                                   className="text-xs font-black text-primary group-hover:underline"
                                 >

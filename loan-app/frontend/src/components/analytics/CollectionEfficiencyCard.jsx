@@ -512,7 +512,7 @@ const CollectionEfficiencyCard = () => {
                         className="flex items-center gap-3 px-4 py-2.5"
                         style={{ borderTop: `1px solid ${pop.line}`, background: popupRow === r.loanId ? pop.mark : "transparent" }}
                       >
-                        <Link
+                        <Link prefetch={false}
                           href={`${LOAN_EDIT_PATH[popupType]}${r.loanId}`}
                           onClick={() => {
                             // Saved right now (not after the re-render) because this same tap leaves the page

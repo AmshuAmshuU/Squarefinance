@@ -108,7 +108,7 @@ const LocationUpdatesPage = () => {
                     style={{ background: isNew ? c.newBg : c.card, border: `1px solid ${isNew ? c.newBorder : c.border}`, borderRadius: 16, padding: "12px 14px", marginBottom: 10, outline: highlight === u._id ? "2px solid #2563eb" : "none" }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <Link href={loanPathFor(u.loanModel, u.loanId)} style={{ fontSize: 14, fontWeight: 900, color: c.btnText, textDecoration: "none" }}>
+                      <Link prefetch={false} href={loanPathFor(u.loanModel, u.loanId)} style={{ fontSize: 14, fontWeight: 900, color: c.btnText, textDecoration: "none" }}>
                         {u.loanNumber || "-"}
                       </Link>
                       <span style={{ fontSize: 13, fontWeight: 700, color: c.text }}>{u.customerName || "-"}</span>
@@ -126,7 +126,7 @@ const LocationUpdatesPage = () => {
                       <button type="button" onClick={() => window.open(mapsLink(u.lat, u.lng), "_blank", "noopener,noreferrer")} style={btn({ background: c.btnBg, color: c.btnText, border: "1px solid transparent" })}>
                         Open map
                       </button>
-                      <Link href={loanPathFor(u.loanModel, u.loanId)} style={btn()}>
+                      <Link prefetch={false} href={loanPathFor(u.loanModel, u.loanId)} style={btn()}>
                         Open loan
                       </Link>
                       {isNew && (

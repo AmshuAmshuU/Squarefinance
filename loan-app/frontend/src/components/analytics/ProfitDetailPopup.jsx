@@ -95,7 +95,7 @@ const ProfitDetailPopup = ({ title, subtitle, loading, error, rows, total, editP
                 <ul>
                   {s.items.map((r) => (
                     <li key={r.key} className="flex items-center gap-3 px-4 py-2" style={{ borderTop: `1px solid ${pop.line}`, background: markedKey === r.key ? pop.mark : "transparent" }}>
-                      <Link
+                      <Link prefetch={false}
                         href={editPathFor(r.loanId)}
                         onClick={() => onOpenLoan && onOpenLoan(r, Math.round(listRef.current?.scrollTop || 0))}
                         className="shrink-0 min-w-[40px] text-xs font-black underline underline-offset-2"

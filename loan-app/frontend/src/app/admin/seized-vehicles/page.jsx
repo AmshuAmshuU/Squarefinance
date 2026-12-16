@@ -394,7 +394,7 @@ const SeizedVehiclesPage = () => {
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5">
-                                  <Link
+                                  <Link prefetch={false}
                                     href={`/admin/loans/${loan._id}`}
                                     className="text-xs font-bold text-blue-500 hover:underline uppercase transition-all"
                                   >

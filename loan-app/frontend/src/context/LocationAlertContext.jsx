@@ -103,7 +103,7 @@ const Banner = ({ items, count, markSeen }) => {
             >
               Open map
             </button>
-            <Link
+            <Link prefetch={false}
               href={loanPathFor(u.loanModel, u.loanId)}
               style={{ fontSize: 11, fontWeight: 800, padding: "6px 10px", borderRadius: 8, background: "rgba(255,255,255,0.2)", color: "#fff", textDecoration: "none" }}
             >

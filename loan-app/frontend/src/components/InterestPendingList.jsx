@@ -201,7 +201,7 @@ const InterestPendingList = () => {
                     className="hover:bg-slate-50 transition-colors group"
                   >
                     <td className="px-6 py-5 whitespace-nowrap">
-                      <Link
+                      <Link prefetch={false}
                         href={`/admin/interest-loan/pending/view/${item.earliestEmiId}?from=pending`}
                         className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline"
                       >

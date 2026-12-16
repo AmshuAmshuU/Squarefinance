@@ -283,7 +283,7 @@ const ExpiredLoansPage = () => {
                             <td className={`px-6 py-4 whitespace-nowrap sticky left-0 z-10 transition-colors shadow-[10px_0_15px_-3px_rgba(0,0,0,0.05)] ${
                               selectedRowId === loan._id ? "bg-blue-50/80" : "bg-white hover:bg-slate-50"
                             }`}>
-                              <Link
+                              <Link prefetch={false}
                                 href={`/admin/loans/edit/${loan._id}`}
                                 className="font-black text-slate-900 uppercase text-xs hover:text-primary transition-all border-b-2 border-transparent hover:border-primary"
                               >

@@ -32,7 +32,7 @@ const LoanNoCell = ({ loan }) => {
   return (
     <>
       <div className="flex items-center gap-1.5">
-        <Link
+        <Link prefetch={false}
           href={`/admin/loans/edit/${loan._id || loan.id || loan.status?.id}`}
           className="block font-bold text-slate-900 tracking-tight text-base hover:text-primary hover:underline transition-all"
         >

@@ -273,7 +273,7 @@ const InterestLoansList = ({ type, title }) => {
                       className={`cursor-pointer transition-colors group ${selectedRowId === loan._id ? "bg-blue-50/80" : loan.status === "Closed" ? "bg-slate-200/70 closed-row-stripes active:bg-slate-200" : "active:bg-slate-50"}`}
                     >
                       <td className={`pl-2 pr-0 pt-2 pb-1.5 align-top whitespace-nowrap sticky left-0 z-10 transition-colors shadow-[10px_0_15px_-3px_rgba(0,0,0,0.05)] ${selectedRowId === loan._id ? "bg-blue-50/80" : loan.status === "Closed" ? "bg-slate-200/70 closed-row-stripes group-hover:bg-slate-200" : "bg-white group-hover:bg-slate-50"}`}>
-                        <Link href={`/admin/interest-loan/edit/${loan._id}`} className="text-[10px] font-black text-primary uppercase tracking-tighter bg-blue-50 px-2 py-1 rounded-md">{loan.loanNumber}</Link>
+                        <Link prefetch={false} href={`/admin/interest-loan/edit/${loan._id}`} className="text-[10px] font-black text-primary uppercase tracking-tighter bg-blue-50 px-2 py-1 rounded-md">{loan.loanNumber}</Link>
                         <div className="mt-1">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[8px] font-black uppercase border ${
                           loan.status === "Active" ? "bg-green-100 text-green-600 border-green-200" :
@@ -367,7 +367,7 @@ const InterestLoansList = ({ type, title }) => {
                     className={`cursor-pointer transition-colors group ${selectedRowId === loan._id ? "bg-blue-50/80" : loan.status === "Closed" ? "bg-slate-200/70 closed-row-stripes hover:bg-slate-200" : "hover:bg-slate-50"}`}
                   >
                     <td className={`px-6 py-5 whitespace-nowrap sticky left-0 z-10 transition-colors shadow-[10px_0_15px_-3px_rgba(0,0,0,0.05)] ${selectedRowId === loan._id ? "bg-blue-50/80" : loan.status === "Closed" ? "bg-slate-200/70 closed-row-stripes group-hover:bg-slate-200" : "bg-white group-hover:bg-slate-50"}`}>
-                      <Link href={`/admin/interest-loan/edit/${loan._id}`} className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline">{loan.loanNumber}</Link>
+                      <Link prefetch={false} href={`/admin/interest-loan/edit/${loan._id}`} className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline">{loan.loanNumber}</Link>
                     </td>
                     <td className="px-6 py-5 whitespace-nowrap">
                       <span className="font-extrabold text-slate-800 text-xs uppercase tracking-tight">{loan.customerName}</span>

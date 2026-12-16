@@ -452,7 +452,7 @@ const PendingPaymentsPage = () => {
                           >
                             <td style={COL_LOAN} className="pl-3 pr-1 py-3 overflow-hidden">
                               <div className="flex items-center gap-1.5">
-                                <Link
+                                <Link prefetch={false}
                                   href={`/admin/pending-payments/view/${item.earliestEmiId}`}
                                   className="block text-[11px] font-black text-primary uppercase tracking-wider hover:underline"
                                 >

@@ -84,7 +84,7 @@ const PhoneHealthPage = () => {
                       <div style={{ color: c.muted, fontSize: 11 }}>{whenIST(a.at)}{a.detail ? ` · ${a.detail}` : ""}</div>
                     </div>
                     <div style={{ display: "flex", gap: 6 }}>
-                      <Link href={loanPathFor(a.loanModel, a.loanId)} style={{ fontSize: 11, fontWeight: 800, color: "#2563eb" }}>Open</Link>
+                      <Link prefetch={false} href={loanPathFor(a.loanModel, a.loanId)} style={{ fontSize: 11, fontWeight: 800, color: "#2563eb" }}>Open</Link>
                       <button type="button" onClick={() => markSeen(a._id)} style={{ fontSize: 11, fontWeight: 800, border: "none", background: "transparent", color: c.muted, cursor: "pointer" }}>Seen</button>
                     </div>
                   </div>
@@ -120,7 +120,7 @@ const PhoneHealthPage = () => {
             {rows.map((r) => {
               const st = STATUS[r.status] || STATUS.ok;
               return (
-                <Link key={`${r.loanModel}-${r.loanId}`} href={loanPathFor(r.loanModel, r.loanId)}
+                <Link prefetch={false} key={`${r.loanModel}-${r.loanId}`} href={loanPathFor(r.loanModel, r.loanId)}
                   style={{ display: "block", textDecoration: "none", background: c.card, border: `1px solid ${r.watched ? "#fca5a5" : c.border}`, borderLeft: `5px solid ${st.color}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                     <div style={{ fontSize: 14, fontWeight: 900, color: c.text }}>

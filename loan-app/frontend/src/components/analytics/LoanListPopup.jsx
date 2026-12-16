@@ -111,7 +111,7 @@ const LoanListPopup = ({
                   className="flex items-center gap-3 px-4 py-2.5"
                   style={{ borderTop: `1px solid ${pop.line}`, background: markedId === r.loanId ? pop.mark : "transparent" }}
                 >
-                  <Link
+                  <Link prefetch={false}
                     href={editPathFor(r.loanId)}
                     onClick={() => onOpenLoan && onOpenLoan(r, Math.round(listRef.current?.scrollTop || 0))}
                     className="shrink-0 min-w-[40px] text-xs font-black underline underline-offset-2"

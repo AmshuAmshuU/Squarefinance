@@ -112,7 +112,7 @@ const RtoWorkAccountabilityCard = () => {
                       {activeItems.map((item) => (
                         <tr key={item._id} className="hover:bg-slate-50 transition-colors group">
                           <td className="px-6 py-3">
-                            <Link
+                            <Link prefetch={false}
                               href={`/admin/loans/${item._id}`}
                               className="text-xs font-black text-primary group-hover:underline"
                             >

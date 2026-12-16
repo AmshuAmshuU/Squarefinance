@@ -339,7 +339,7 @@ const WeeklyLoansList = ({ type, title }) => {
                         }`}
                       >
                         <div className="flex items-center gap-1.5">
-                          <Link
+                          <Link prefetch={false}
                             href={`/admin/weekly-loans/edit/${loan._id}`}
                             className="text-[10px] font-black text-primary uppercase tracking-tighter bg-blue-50 px-2 py-1 rounded-md"
                           >
@@ -572,7 +572,7 @@ const WeeklyLoansList = ({ type, title }) => {
                       }`}
                     >
                       <div className="flex items-center gap-1.5">
-                        <Link
+                        <Link prefetch={false}
                           href={`/admin/weekly-loans/edit/${loan._id}`}
                           className="text-[11px] font-black text-primary uppercase tracking-wider hover:underline"
                         >
@@ -678,7 +678,7 @@ const WeeklyLoansList = ({ type, title }) => {
                           </svg>
                         </button>
                         {canEdit && (
-                          <Link
+                          <Link prefetch={false}
                             // onClick={() =>
                             //   router.push(
                             //     `/admin/weekly-loans/edit/${loan._id}`,
