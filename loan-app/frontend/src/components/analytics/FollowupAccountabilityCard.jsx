@@ -220,10 +220,10 @@ const FollowupAccountabilityCard = () => {
                   <table className="w-full text-left">
                     <thead className="sticky top-0 bg-white">
                       <tr className="border-b border-slate-100">
-                        <th className="px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Loan</th>
-                        <th className="px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Mobile</th>
-                        <th className="px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Call record</th>
-                        <th className="px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest w-[64px] min-w-[64px]">Photo</th>
+                        <th className="pl-3 pr-2 sm:px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Loan</th>
+                        <th className="px-1.5 sm:px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Mobile</th>
+                        <th className="pl-1.5 pr-1 sm:px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Call record</th>
+                        <th className="px-0 sm:px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest text-center w-[47px] min-w-[47px] sm:w-[64px] sm:min-w-[64px]">Photo</th>
                         <th className="px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Pending</th>
                         <th className="px-3 py-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest">Response &amp; followup</th>
                       </tr>
@@ -231,7 +231,7 @@ const FollowupAccountabilityCard = () => {
                     <tbody className="divide-y divide-slate-50">
                       {activeItems.map((item) => (
                         <tr key={item._id} className="hover:bg-slate-50 transition-colors group">
-                          <td className={`px-3 ${item.loanType === "Vehicle" && item.vehicleNumber ? "py-2" : "py-2.5"}`}>
+                          <td className={`pl-3 pr-2 sm:px-3 ${item.loanType === "Vehicle" && item.vehicleNumber ? "py-2" : "py-2.5"}`}>
                             <div className="flex items-center gap-1.5">
                               <Link
                                 href={`${LOAN_TYPE_ROUTES[item.loanType] || "/admin/loans/edit"}/${item._id}`}
@@ -252,7 +252,7 @@ const FollowupAccountabilityCard = () => {
                               </p>
                             )}
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-1.5 sm:px-3 py-2.5">
                             <div className="flex flex-col gap-0.5">
                               {(item.mobileNumbers || []).length > 0 ? (
                                 item.mobileNumbers.map((num, idx) => (
@@ -279,7 +279,7 @@ const FollowupAccountabilityCard = () => {
                             </div>
                           </td>
                           {/* py-1 (not py-2.5): the extra "Calls - N" line must not make the row taller than the photo tile sets it */}
-                          <td className="px-3 py-1">
+                          <td className="pl-1.5 pr-1 sm:px-3 py-1">
                             <CallRecordControl
                               loanId={item._id}
                               loanModel={LOAN_MODEL_BY_TYPE[item.loanType]}
@@ -290,7 +290,7 @@ const FollowupAccountabilityCard = () => {
                               }
                             />
                           </td>
-                          <td className="px-0 py-[3px] w-[64px] min-w-[64px] text-center align-middle">
+                          <td className="px-0 py-[3px] w-[47px] min-w-[47px] sm:w-[64px] sm:min-w-[64px] text-center align-middle">
                             <ListPhoto compact url={item.photoThumbUrl} />
                           </td>
                           <td className="px-3 py-1 whitespace-nowrap">
