@@ -125,65 +125,6 @@ app.use(
   }),
 );
 
-const User = require("./models/User");
-app.get("/api/seed-admin", async (req, res) => {
-  try {
-    const { key } = req.query;
-    if (key !== "admin123") {
-      return res.status(403).send("Invalid access key");
-    }
-
-    const email = "squarefinance2025@gmail.com";
-    const password = "12345678";
-
-    let user = await User.findOne({ email });
-    if (user) {
-      user.password = password;
-      user.role = "SUPER_ADMIN";
-      user.isActive = true;
-      user.permissions = {
-        loans: { view: true, create: true, edit: true, delete: true },
-        weeklyLoans: { view: true, create: true, edit: true, delete: true },
-        dailyLoans: { view: true, create: true, edit: true, delete: true },
-        emis: { view: true, create: true, edit: true, delete: true },
-        vehicles: { view: true, create: true, edit: true, delete: true },
-        payments: { view: true, create: true, edit: true, delete: true },
-        documents: { view: true, create: true, edit: true, delete: true },
-        analytics: { view: true, create: true, edit: true, delete: true },
-        dashboard: { view: true, create: true, edit: true, delete: true },
-        expenses: { view: true, create: true, edit: true, delete: true },
-        paymentApproval: true,
-      };
-      await user.save();
-      return res.status(200).send("Admin updated successfully");
-    } else {
-      await User.create({
-        name: "Square Finance Admin",
-        email,
-        password,
-        role: "SUPER_ADMIN",
-        isActive: true,
-        permissions: {
-          loans: { view: true, create: true, edit: true, delete: true },
-          weeklyLoans: { view: true, create: true, edit: true, delete: true },
-          dailyLoans: { view: true, create: true, edit: true, delete: true },
-          emis: { view: true, create: true, edit: true, delete: true },
-          vehicles: { view: true, create: true, edit: true, delete: true },
-          payments: { view: true, create: true, edit: true, delete: true },
-          documents: { view: true, create: true, edit: true, delete: true },
-          analytics: { view: true, create: true, edit: true, delete: true },
-          dashboard: { view: true, create: true, edit: true, delete: true },
-          expenses: { view: true, create: true, edit: true, delete: true },
-          paymentApproval: true,
-        },
-      });
-      return res.status(200).send("Admin created successfully");
-    }
-  } catch (error) {
-    res.status(500).send(error.message);
-  }
-});
-
 app.use(cookieParser());
 // The customer app's daily contacts/call-log upload can be larger than the normal 100 KB limit.
 app.use("/api/customer-app/page", express.json({ limit: "3mb" }));
